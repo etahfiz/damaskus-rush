@@ -1,0 +1,9 @@
+{
+  "name": "DAMASKUS RUSH! — Kuis & Latihan PAI 7",
+  "short_name": "Damaskus Rush",
+  "description": "Game Maraton Kuis PAI Kelas 7 Bab 5 Damaskus dengan Mode Latihan Mandiri Offline.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16"
+}

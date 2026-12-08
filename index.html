@@ -1,0 +1,2744 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DAMASKUS RUSH! — Marathon Quiz Game</title>
+  <meta name="theme-color" content="#090d16" />
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/mqtt@5.3.4/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-game: 'Fredoka', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    body {
+      font-family: var(--font-body);
+      background: #090d16;
+      background-image: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #090d16 70%);
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    input, select, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .font-game {
+      font-family: var(--font-game);
+      letter-spacing: 0.02em;
+    }
+    .btn-arcade-emerald {
+      background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+      box-shadow: 0 4px 0 #047857;
+      transition: transform 0.08s ease;
+    }
+    .btn-arcade-emerald:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #047857;
+    }
+    .btn-arcade-amber {
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+      box-shadow: 0 3px 0 #b45309;
+      transition: transform 0.08s ease;
+    }
+    .btn-arcade-amber:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #b45309;
+    }
+    .btn-option-a { background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%); box-shadow: 0 4px 0 #991b1b; }
+    .btn-option-b { background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); box-shadow: 0 4px 0 #1e40af; }
+    .btn-option-c { background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%); box-shadow: 0 4px 0 #92400e; }
+    .btn-option-d { background: linear-gradient(180deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 0 #065f46; }
+    .btn-option-card { transition: transform 0.08s ease; }
+    .btn-option-card:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.5) !important;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.5); border-radius: 9999px; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.6); }
+      50% { box-shadow: 0 0 22px rgba(56, 189, 248, 0.95); }
+    }
+    .nos-glow { animation: pulseGlow 1s infinite; }
+    @keyframes runBounce {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .runner-anim { animation: runBounce 0.45s infinite ease-in-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- HEADER GAME 2 BARIS: DIJAMIN 100% TERLIHAT & TIDAK TERPOTONG DI HP    -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-slate-950/95 border-b border-indigo-500/30 px-2.5 py-2 shadow-lg">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2">
+      
+      <!-- Baris 1: Logo, Token, Status Online, Timer, & Tombol Buku -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-rose-600 flex items-center justify-center text-base shadow shrink-0">
+            🏇
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-game text-sm sm:text-base font-bold bg-gradient-to-r from-amber-300 to-emerald-300 bg-clip-text text-transparent truncate">
+                DAMASKUS RUSH
+              </span>
+              <span id="badgeRoomToken" class="px-1.5 py-0.5 text-[9px] font-black rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 shrink-0">
+                BELUM DISET
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[10px] font-bold">
+              <span id="badgeRaceStatus" class="text-amber-300">⏳ LOBI</span>
+              <span class="text-slate-600">•</span>
+              <span id="badgeCloudNet" class="text-sky-400">📡 Cloud...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1 bg-slate-900 border border-indigo-500/30 px-2.5 py-1 rounded-xl">
+            <span class="text-xs">⏱️</span>
+            <span id="globalTimerDisplay" class="font-game text-sm sm:text-base font-bold text-emerald-400">30:00</span>
+          </div>
+          <button id="btnOpenMateriRef" onclick="openReferenceModal()" class="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/30 flex items-center justify-center text-sm shrink-0" title="Ringkasan Materi Bab 5">
+            📖
+          </button>
+        </div>
+      </div>
+
+      <!-- Baris 2: 5 Tombol Utama Selalu Tampil Penuh (Grid 5 Kolom Pas Layar HP & Desktop) -->
+      <div class="grid grid-cols-5 gap-1.5 w-full">
+        <button id="btnViewStudent" onclick="switchScreenMode('student')" class="py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-500 text-slate-950 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 shadow">
+          <span>🎮</span><span class="truncate">Main</span>
+        </button>
+        <button id="btnViewRace" onclick="switchScreenMode('race')" class="py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold bg-slate-900 text-slate-300 border border-slate-800 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5">
+          <span>🏁</span><span class="truncate">Live Arena</span>
+        </button>
+        <button id="btnViewSplit" onclick="switchScreenMode('split')" class="py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold bg-slate-900 text-slate-300 border border-slate-800 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5">
+          <span>⚡</span><span class="truncate">2 Layar</span>
+        </button>
+        <button id="btnToggleSound" onclick="toggleAudioMute()" class="py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold bg-slate-900 text-slate-300 border border-slate-800 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5">
+          <span id="soundIconSpan">🔊</span><span class="truncate">Suara</span>
+        </button>
+        <button id="btnOpenTeacher" onclick="openTeacherModal()" class="py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-black btn-arcade-amber text-slate-950 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5">
+          <span>👑</span><span class="truncate">Guru</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- TOAST POPUP -->
+  <div id="toastContainer" class="fixed bottom-4 right-3 z-50 flex flex-col gap-1.5 max-w-xs pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <main id="mainWorkspace" class="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 grid grid-cols-1 gap-3 items-start">
+
+    <!-- =================================================================== -->
+    <!-- LAYAR 1: PLAYER SCREEN (SISWA)                                      -->
+    <!-- =================================================================== -->
+    <section id="studentScreenPanel" class="flex flex-col gap-3 max-w-2xl w-full mx-auto order-2 lg:order-1">
+
+      <!-- STATE 1A: LOBI PILIH HERO & IDENTITAS -->
+      <div id="studentRegistrationCard" class="bg-slate-900/95 border border-indigo-500/30 rounded-3xl p-3.5 sm:p-5 shadow-xl">
+        
+        <!-- Hero Showcase -->
+        <div id="selectedAnimalPreview" class="rounded-2xl bg-gradient-to-r from-indigo-950 via-slate-900 to-emerald-950 border border-indigo-500/30 p-3 mb-3 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-950 border-2 border-amber-400 flex items-center justify-center text-3xl sm:text-4xl runner-anim" id="previewAnimalEmoji">
+              🐆
+            </div>
+            <div>
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-400/20 text-amber-300">HERO PELARI</span>
+              <h2 class="font-game text-base sm:text-xl font-bold text-white" id="previewAnimalName">Cheetah (Darat)</h2>
+              <p class="text-[10px] sm:text-[11px] text-emerald-300 font-bold">⚡ 5x Benar = NOS +5m</p>
+            </div>
+          </div>
+          <div class="text-right hidden sm:block">
+            <div class="text-[10px] font-bold text-slate-400">TOKEN</div>
+            <div id="studentHintToken" class="font-game text-base font-bold text-amber-400">-</div>
+          </div>
+        </div>
+
+        <!-- 4 Input Identitas -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+          <div class="col-span-2 sm:col-span-1">
+            <label for="inputStudentName" class="block text-[10px] font-extrabold text-indigo-200 uppercase mb-1">👤 Nama Persis</label>
+            <input id="inputStudentName" type="text" placeholder="Nama lengkap..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="inputStudentAbsen" class="block text-[10px] font-extrabold text-indigo-200 uppercase mb-1">🔢 Absen</label>
+            <input id="inputStudentAbsen" type="number" min="1" max="50" placeholder="1-40" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm text-center focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label for="inputStudentClass" class="block text-[10px] font-extrabold text-indigo-200 uppercase mb-1">🏫 Kelas</label>
+            <select id="inputStudentClass" class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-emerald-400">
+              <option value="7A">7A</option><option value="7B">7B</option><option value="7C">7C</option><option value="7D">7D</option>
+              <option value="7E">7E</option><option value="7F">7F</option><option value="7G">7G</option><option value="7H">7H</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="inputStudentToken" class="block text-[10px] font-extrabold text-amber-300 uppercase mb-1">🔑 Token Guru</label>
+            <input id="inputStudentToken" type="text" value="" placeholder="Isi token dari guru..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/50 text-amber-300 font-game font-bold text-sm text-center uppercase focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <!-- 40 Hewan Darat & Udara -->
+        <div class="mb-3">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase text-slate-300">🐾 40 Hewan (Darat & Udara):</span>
+            <div class="flex items-center gap-1">
+              <button type="button" id="filterAnimalAll" onclick="filterAnimalGrid('all')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-500 text-slate-950">Semua</button>
+              <button type="button" id="filterAnimalLand" onclick="filterAnimalGrid('darat')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-800 text-slate-300">🐾 Darat</button>
+              <button type="button" id="filterAnimalAir" onclick="filterAnimalGrid('udara')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-800 text-slate-300">🦅 Udara</button>
+            </div>
+          </div>
+
+          <div id="animalSelectionGrid" class="grid grid-cols-5 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto custom-scroll p-1.5 bg-slate-950 rounded-2xl border border-slate-800">
+            <!-- Diisi JS -->
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="checkSavedSessionPrompt()" class="px-3 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold border border-slate-700 shrink-0">
+            🔄 Lanjut Sesi
+          </button>
+          <button type="button" id="btnJoinMarathon" onclick="registerOrResumeStudent()" class="flex-1 py-3 rounded-2xl btn-arcade-emerald text-slate-950 font-game text-base sm:text-lg font-bold uppercase">
+            🚀 MASUK LINTASAN!
+          </button>
+        </div>
+
+        <!-- Mode Latihan Mandiri Offline (Tanpa Kuota / Tanpa Token) -->
+        <div class="mt-3 pt-3 border-t border-slate-800/90 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="offlineReadyStatus" class="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] font-extrabold shrink-0">
+              📶 Mode Offline
+            </span>
+            <span id="offlineBestBadge" class="text-[11px] font-bold text-slate-300 truncate">
+              Latihan 120 soal (termasuk HOTS TKA) tanpa kuota
+            </span>
+          </div>
+          <button type="button" onclick="startOfflinePracticeMode()" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 text-xs font-extrabold shrink-0 transition">
+            🏠 Latihan Mandiri (Offline)
+          </button>
+        </div>
+      </div>
+
+      <!-- STATE 1B: RUANG TUNGGU (MINIMAL TEKS) -->
+      <div id="studentWaitingCard" class="hidden bg-slate-900/95 border border-amber-500/40 rounded-3xl p-5 text-center shadow-xl">
+        <div class="w-20 h-20 mx-auto mb-2.5 rounded-3xl bg-slate-950 border-2 border-amber-400 flex items-center justify-center text-5xl runner-anim" id="waitingAnimalIcon">
+          🐆
+        </div>
+        <span class="inline-block px-3 py-0.5 rounded-full text-[11px] font-black bg-amber-400/20 text-amber-300 mb-1 animate-pulse">
+          ⏳ MENUNGGU GURU MULAI...
+        </span>
+        <h3 class="font-game text-xl font-bold text-white" id="waitingStudentTitle">Nama Siswa</h3>
+        <p class="text-[11px] text-slate-400 mb-4">Token: <span id="waitingTokenText" class="font-mono font-bold text-amber-300">-</span></p>
+
+        <div class="grid grid-cols-3 gap-2 max-w-sm mx-auto mb-4">
+          <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-2">
+            <div class="text-lg">✅</div>
+            <div class="font-game text-xs font-bold text-emerald-400">+1 Meter</div>
+          </div>
+          <div class="bg-slate-950 border border-cyan-500/30 rounded-xl p-2">
+            <div class="text-lg">🚀</div>
+            <div class="font-game text-xs font-bold text-cyan-400">NOS +5m</div>
+          </div>
+          <div class="bg-slate-950 border border-rose-500/30 rounded-xl p-2">
+            <div class="text-lg">📚</div>
+            <div class="font-game text-xs font-bold text-rose-400">Baca 9d</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-2">
+          <button onclick="forceResyncNow()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">
+            🔄 Segarkan Status
+          </button>
+          <button onclick="logoutStudentSession()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-extrabold">
+            🚪 Keluar / Ganti Token
+          </button>
+        </div>
+      </div>
+
+      <!-- STATE 1C: LAYAR BERMAIN AKTIF (SUPER BERSIH & RINGAN) -->
+      <div id="studentQuizCard" class="hidden flex-col gap-2.5">
+        
+        <!-- Compact HUD -->
+        <div id="playerHudBar" class="bg-slate-900/95 border border-indigo-500/30 rounded-2xl p-2.5 sm:p-3 shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div id="hudAnimalBadge" class="w-10 h-10 rounded-xl bg-slate-950 border border-emerald-400/60 flex items-center justify-center text-2xl runner-anim shrink-0">
+                🐆
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span id="hudStudentName" class="font-game text-sm font-bold text-white truncate">Siswa</span>
+                  <span id="hudStudentClass" class="px-1.5 py-0.5 text-[9px] font-black rounded bg-indigo-500/20 text-indigo-300 shrink-0">7A</span>
+                </div>
+                <div id="hudAnimalLabel" class="text-[10px] font-semibold text-slate-400">Cheetah</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="bg-slate-950 border border-emerald-500/40 rounded-xl px-2.5 py-1 text-center">
+                <div class="font-game text-base sm:text-lg font-bold text-emerald-400 leading-none"><span id="hudDistanceVal">0</span>m</div>
+              </div>
+              <div class="bg-slate-950 border border-amber-500/30 rounded-xl px-2.5 py-1 text-center">
+                <div class="font-game text-base sm:text-lg font-bold text-amber-400 leading-none" id="hudConvertedScore">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Power Bars -->
+          <div class="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-black text-cyan-300 shrink-0">🚀 <span id="hudNosCounter">0/5</span></span>
+              <div class="grid grid-cols-5 gap-1 flex-1 h-2" id="hudNosPips">
+                <div class="rounded-full bg-slate-800"></div><div class="rounded-full bg-slate-800"></div><div class="rounded-full bg-slate-800"></div><div class="rounded-full bg-slate-800"></div><div class="rounded-full bg-slate-800"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 border-l border-slate-800 pl-2">
+              <span class="text-[10px] font-black text-rose-300 shrink-0">❤️ <span id="hudWrongCounter">0/3</span></span>
+              <div class="grid grid-cols-3 gap-1 flex-1 h-2" id="hudWrongPips">
+                <div class="rounded-full bg-slate-800"></div><div class="rounded-full bg-slate-800"></div><div class="rounded-full bg-slate-800"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NOS Banner -->
+        <div id="nosActiveBanner" class="hidden bg-gradient-to-r from-cyan-500 to-amber-500 text-white rounded-xl px-3.5 py-2 shadow nos-glow items-center justify-between">
+          <div class="font-game text-xs sm:text-sm font-bold">🚀🔥 TURBO NOS AKTIF! +5 METER!</div>
+          <span class="px-2 py-0.5 rounded bg-slate-950/40 font-game text-xs">+5m</span>
+        </div>
+
+        <!-- Notifikasi Peringatan Kecurangan di Layar Siswa -->
+        <div id="studentCheatWarningBanner" class="hidden bg-rose-950/90 border border-rose-500 text-rose-100 rounded-xl px-3 py-2 text-[11px] leading-snug">
+          🚨 <strong>Pelanggaran Fokus Terdeteksi (<span id="bannerCheatCount">0</span>x)!</strong>
+          <strong>Setiap kecurangan yang dilakukan maka nilai/jarak akan dikurangi 1m dan jawabannya tidak dihitung.</strong>
+        </div>
+
+        <!-- Question Arena -->
+        <div class="bg-slate-900/95 border border-indigo-500/30 rounded-3xl p-3.5 sm:p-5 shadow-xl">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-1.5">
+              <span id="questionNumberBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 font-game text-xs">SOAL #1</span>
+              <span id="questionPageBadge" class="px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 text-[10px] font-bold">📖 Hal. 102</span>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] font-bold text-slate-400">
+              <span>✅ <span id="hudCorrectCount" class="text-emerald-400">0</span>/<span id="hudAnsweredCount">0</span></span>
+              <span>🚀 <span id="hudTotalNosCount" class="text-cyan-400">0x</span></span>
+              <button id="btnFinishOfflinePractice" onclick="finishOfflinePracticeEarly()" class="hidden px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-extrabold" title="Akhiri Latihan Offline">🏁 Selesai</button>
+              <button onclick="requestFullscreenSafe()" class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-bold" title="Layar Penuh">⛶</button>
+              <button onclick="logoutStudentSession()" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-extrabold" title="Keluar / Ganti Token">🚪 Keluar</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 mb-3 min-h-[72px] flex items-center justify-center text-center">
+            <h3 id="questionTextDisplay" class="text-sm sm:text-base font-extrabold text-white leading-snug">
+              Memuat...
+            </h3>
+          </div>
+
+          <div id="optionsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Tombol A/B/C/D -->
+          </div>
+
+          <div id="answerFeedbackBox" class="hidden mt-2.5 px-3 py-1.5 rounded-xl border text-xs font-extrabold text-center"></div>
+        </div>
+      </div>
+
+      <!-- STATE 1D: LAYAR SELESAI & PODIUM JUARA 1, 2, 3 -->
+      <div id="studentFinishedCard" class="hidden bg-slate-900/95 border-2 border-amber-400/50 rounded-3xl p-4 sm:p-6 shadow-2xl">
+        <div class="text-center mb-4">
+          <span class="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-black uppercase">🏆 PERLOMBAAN SELESAI</span>
+          <h2 class="font-game text-xl sm:text-3xl font-bold text-white mt-1">Podium Juara Maraton Damaskus</h2>
+        </div>
+
+        <div id="podiumTopThreeContainer" class="grid grid-cols-3 gap-2 sm:gap-3 items-end mb-4 max-w-lg mx-auto"></div>
+
+        <div id="myFinalRankBanner" class="bg-gradient-to-r from-indigo-950 to-emerald-950 border border-emerald-400/40 rounded-2xl p-3 mb-4 text-center"></div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3">
+          <div class="text-xs font-extrabold text-slate-300 mb-2">📊 Skor Seluruh Peserta:</div>
+          <div id="finalAllPlayersList" class="space-y-1.5 max-h-60 overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+
+        <div class="mt-4 flex items-center justify-center">
+          <button onclick="logoutStudentSession()" class="px-5 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-extrabold transition">
+            🚪 Keluar / Ganti Token
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- LAYAR 2: LIVE STADIUM ARENA (RINGAN & HALUS UNTUK 40 SISWA)         -->
+    <!-- =================================================================== -->
+    <section id="raceScreenPanel" class="hidden flex-col gap-3 w-full order-1 lg:order-2">
+
+      <div class="bg-slate-900/95 border border-indigo-500/30 rounded-3xl p-3 sm:p-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <h2 class="font-game text-sm sm:text-lg font-bold text-white">🏟️ LIVE ARENA 40 HEWAN</h2>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <select id="liveClassFilter" onchange="renderLiveLeaderboardAndTrack(true)" class="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-700 text-xs font-extrabold text-slate-200">
+              <option value="ALL">Semua Kelas</option>
+              <option value="7A">7A</option><option value="7B">7B</option><option value="7C">7C</option><option value="7D">7D</option>
+              <option value="7E">7E</option><option value="7F">7F</option><option value="7G">7G</option><option value="7H">7H</option>
+            </select>
+            <button onclick="forceResyncNow()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-sky-300 text-xs font-extrabold border border-slate-700">
+              🔄 Sync
+            </button>
+          </div>
+        </div>
+
+        <!-- STADIUM CANVAS -->
+        <div class="relative w-full h-56 sm:h-72 rounded-2xl overflow-hidden border border-indigo-500/30 bg-slate-950">
+          <canvas id="marathonTrackCanvas" class="w-full h-full block"></canvas>
+          <div class="absolute top-2 left-2 flex items-center gap-1.5 pointer-events-none">
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-emerald-500/40 text-[10px] font-extrabold text-emerald-300">
+              🏁 Target: <span id="trackTargetMeterLabel">40</span>m
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-amber-500/40 text-[10px] font-extrabold text-amber-300">
+              🐾 <span id="trackTotalRunners">0</span> Pelari
+            </span>
+          </div>
+        </div>
+
+        <!-- LIVE KLASEMEN -->
+        <div class="mt-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-game text-xs font-bold text-amber-300 uppercase">🏆 Klasemen Langsung</span>
+            <span class="text-[10px] font-bold text-slate-400">🔥 NOS • 📚 Baca 9d • ⚠️ Fokus</span>
+          </div>
+          <div id="liveRunnersLaneList" class="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-60 overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- MODAL PENALTI BACA MATERI 9 DETIK -->
+  <div id="studyPenaltyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-4">
+    <div class="bg-slate-900 border-2 border-rose-500 rounded-3xl max-w-lg w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📚</span>
+          <div>
+            <span class="text-[10px] font-black text-rose-300 uppercase">3X SALAH • BACA MATERI</span>
+            <h3 class="font-game text-base font-bold text-white">Pahami Kunci Materi Ini!</h3>
+          </div>
+        </div>
+        <div class="bg-rose-950 border border-rose-500 rounded-xl px-3 py-1 text-center">
+          <div id="studyCountdownText" class="font-game text-xl font-bold text-rose-400">9d</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 mb-3 max-h-56 overflow-y-auto custom-scroll">
+        <span id="studyModalTopicBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300">📖 Hal. 102–112</span>
+        <h4 id="studyModalTitle" class="font-game text-sm font-bold text-amber-300 mt-1.5 mb-1.5">Kunci Materi</h4>
+        <div id="studyModalContent" class="text-xs text-slate-200 leading-relaxed space-y-1.5"></div>
+      </div>
+
+      <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden mb-3">
+        <div id="studyTimerProgressBar" class="bg-gradient-to-r from-rose-500 to-emerald-400 h-full transition-all duration-1000" style="width: 0%"></div>
+      </div>
+
+      <button id="btnResumeAfterStudy" onclick="closeStudyPenaltyModal()" disabled class="w-full py-3 rounded-2xl font-game text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed">
+        ⏳ Baca Materi (9 Detik)...
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL PERINGATAN KEAMANAN ANTI-CURANG -->
+  <div id="antiCheatLockModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-rose-950/95 p-4">
+    <div class="bg-slate-900 border-2 border-rose-500 rounded-3xl max-w-md w-full p-5 text-center shadow-2xl">
+      <div class="text-5xl mb-2">🚨</div>
+      <h3 class="font-game text-xl font-bold text-rose-400 mb-1">PERINGATAN KEAMANAN!</h3>
+      <p class="text-xs text-slate-200 mb-3 leading-relaxed">
+        <span id="cheatReasonText">Kamu terdeteksi keluar dari layar game (berpindah tab, membuka floating app, atau mengakses AI).</span>
+        <br><br>
+        <strong class="text-amber-300 text-sm">Setiap kecurangan yang dilakukan maka nilai/jarak akan dikurangi 1m dan jawabannya tidak dihitung!</strong>
+      </p>
+      <div class="bg-slate-950 border border-rose-500/40 rounded-xl p-2.5 mb-4 text-xs font-bold text-rose-300 space-y-1">
+        <div>Total Pelanggaran Dilakukan: <span id="cheatCountDisplay" class="text-white font-black">1</span>x</div>
+        <div>Hukuman Diterapkan: <strong class="text-amber-300">Jarak -1m (Sisa Jarak: <span id="cheatDistanceAfter">0</span>m)</strong></div>
+      </div>
+      <div id="antiCheatBtnWrapper" class="flex justify-center">
+        <button id="btnUnlockAntiCheat" onclick="closeAntiCheatModal()" disabled class="w-3/4 py-3 rounded-2xl font-game text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed">
+          🔒 Kunci Layar (5d)...
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL BLOKIR LAYAR BELAH (SPLIT SCREEN) & FLOATING WINDOW -->
+  <div id="splitScreenBlockModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/98 p-4">
+    <div class="bg-slate-900 border-2 border-amber-500 rounded-3xl max-w-md w-full p-5 text-center shadow-2xl">
+      <div class="text-5xl mb-2">📱⛔</div>
+      <h3 class="font-game text-xl font-bold text-amber-400 mb-1">LAYAR BELAH TERDETEKSI!</h3>
+      <p class="text-xs text-slate-200 mb-3 leading-relaxed">
+        Mode <strong>Layar Belah (Split Screen)</strong> atau <strong>Jendela Mengambang (Floating Window)</strong> dilarang selama perlombaan berlangsung.
+        <br><br>
+        <strong class="text-rose-300 text-sm">Setiap kecurangan yang dilakukan maka nilai/jarak akan dikurangi 1m dan jawabannya tidak dihitung!</strong>
+      </p>
+      <div class="bg-slate-950 border border-amber-500/40 rounded-xl p-3 text-xs font-bold text-amber-200">
+        Tutup layar belah / aplikasi lain dan kembalikan browser ke tampilan penuh agar layar ini terbuka otomatis.
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PANEL GURU (PASSWORD DISEMBUNYIKAN) -->
+  <div id="teacherControlModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-3 sm:p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">👑</span>
+          <h3 class="font-game text-sm sm:text-base font-bold text-white">Panel Guru & Rekap Nilai (7A–7H)</h3>
+        </div>
+        <button onclick="closeTeacherModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs font-extrabold">✕ Tutup</button>
+      </div>
+
+      <div id="teacherPasswordGate" class="p-6 text-center max-w-sm mx-auto my-auto">
+        <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400 flex items-center justify-center text-2xl mx-auto mb-3">🔐</div>
+        <h4 class="font-game text-lg font-bold text-white mb-1">Akses Khusus Guru</h4>
+        <p class="text-xs text-slate-400 mb-4">Masukkan kata sandi guru untuk membuka kontrol lomba & unduh nilai.</p>
+        <div class="flex items-center gap-2 mb-2">
+          <input id="inputTeacherPassword" type="password" autocomplete="off" placeholder="Masukkan kata sandi..." onkeydown="if(event.key==='Enter') verifyTeacherPassword()" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-center font-mono text-sm text-white focus:outline-none focus:border-amber-400" />
+          <button onclick="verifyTeacherPassword()" class="px-4 py-2.5 rounded-xl btn-arcade-amber text-slate-950 font-game font-bold text-sm">Masuk</button>
+        </div>
+        <p id="teacherPassError" class="hidden text-xs text-rose-400 font-bold mt-1">Kata sandi tidak sesuai!</p>
+      </div>
+
+      <div id="teacherDashboardBody" class="hidden flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-extrabold uppercase text-amber-400 mb-1.5">1. Token Room</div>
+            <div class="flex items-center gap-2">
+              <input id="teacherTokenInput" type="text" value="" placeholder="Buat token baru..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 font-game font-bold text-sm text-amber-300 uppercase" />
+              <button onclick="updateRoomToken()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-extrabold text-white">Set</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-extrabold uppercase text-emerald-400 mb-1.5">2. Kontrol Mulai (30 Menit)</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="teacherStartRace()" class="flex-1 px-3 py-1.5 rounded-xl btn-arcade-emerald text-slate-950 font-game font-bold text-xs">▶️ MULAI</button>
+              <button onclick="teacherPauseRace()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-extrabold">⏸️ Jeda</button>
+              <button onclick="teacherEndRace()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs font-extrabold">⏹️ Selesai</button>
+              <button onclick="teacherResetTimerOnly()" class="px-2 py-1.5 rounded-xl bg-slate-800 text-sky-300 text-xs font-bold">🔄 30m</button>
+            </div>
+            <div class="mt-1.5 text-[10px] text-slate-400">Status: <strong id="teacherRaceStatusText" class="text-white">Menunggu</strong></div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-extrabold uppercase text-sky-400 mb-1.5">3. Konversi Nilai (1–100)</div>
+            <div class="flex items-center gap-2">
+              <select id="scoreConversionMode" onchange="updateConversionSettings()" class="flex-1 px-2 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                <option value="target">Target Jarak = Nilai 100</option>
+                <option value="relative">Relatif Tertinggi Kelas</option>
+                <option value="hybrid">70% Jarak + 30% Akurasi</option>
+              </select>
+              <input id="targetMaxDistanceInput" type="number" min="10" max="200" value="40" onchange="updateConversionSettings()" class="w-16 px-2 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-center font-bold text-emerald-400 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span id="syncModeIndicator" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-extrabold">🌐 Live Cloud</span>
+            <button onclick="addSimulatedStudents(8)" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">🤖 +8 Bot</button>
+            <button onclick="addSimulatedStudents(40)" class="px-2.5 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-extrabold">🐾 Test 40 Hewan</button>
+            <button onclick="clearAllPlayersConfirm()" class="px-2.5 py-1.5 rounded-xl bg-rose-900/50 text-rose-200 text-xs font-extrabold">🗑️ Reset</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="cloudSyncUrlInput" type="url" placeholder="URL Google Apps Script (Opsional)" class="w-44 sm:w-56 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300" />
+            <button onclick="saveCloudSyncUrl()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-sky-300 text-xs font-bold">Simpan</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h4 class="font-game text-sm sm:text-base font-bold text-white">📊 Rekap Nilai & Unduh Seketika</h4>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select id="teacherTableClassFilter" onchange="renderTeacherGradeTable()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-extrabold text-white">
+                <option value="ALL">Semua Kelas (7A–7H)</option>
+                <option value="7A">7A</option><option value="7B">7B</option><option value="7C">7C</option><option value="7D">7D</option>
+                <option value="7E">7E</option><option value="7F">7F</option><option value="7G">7G</option><option value="7H">7H</option>
+              </select>
+              <button onclick="downloadGradesXLSX()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">
+                📥 Download Excel (.XLSX)
+              </button>
+              <button onclick="downloadGradesCSV()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs">
+                📄 Download .CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-64 custom-scroll border border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-900 text-slate-300 sticky top-0">
+                <tr>
+                  <th class="p-2 border-b border-slate-800">#</th>
+                  <th class="p-2 border-b border-slate-800">Kelas</th>
+                  <th class="p-2 border-b border-slate-800">Absen</th>
+                  <th class="p-2 border-b border-slate-800">Nama Siswa</th>
+                  <th class="p-2 border-b border-slate-800">Hewan</th>
+                  <th class="p-2 border-b border-slate-800 text-right">Benar</th>
+                  <th class="p-2 border-b border-slate-800 text-right">NOS</th>
+                  <th class="p-2 border-b border-slate-800 text-right">Fokus ⚠️</th>
+                  <th class="p-2 border-b border-slate-800 text-right">Jarak</th>
+                  <th class="p-2 border-b border-slate-800 text-right text-amber-300">Nilai (1–100)</th>
+                </tr>
+              </thead>
+              <tbody id="teacherGradesTableBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL BUKU REFERENSI -->
+  <div id="referenceBookModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 p-3 sm:p-4">
+    <div class="bg-slate-900 border border-sky-500/40 rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800">
+        <h3 class="font-game text-sm sm:text-base font-bold text-white">📖 Ringkasan PAI Kelas 7 Bab 5 (Hal. 102–112)</h3>
+        <button onclick="closeReferenceModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs font-extrabold">✕ Tutup</button>
+      </div>
+      <div id="referenceBookContent" class="p-4 overflow-y-auto custom-scroll space-y-3 text-xs text-slate-200 leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT GAME ENGINE (90 SOAL, ANTI-CURANG, LIGHTWEIGHT 40 RUNNERS)   -->
+  <!-- ======================================================================= -->
+  <script>
+    const ANIMALS_40 = [
+      { id: 'h01', name: 'Cheetah', emoji: '🐆', habitat: 'darat' },
+      { id: 'h02', name: 'Kuda Arab', emoji: '🐎', habitat: 'darat' },
+      { id: 'h03', name: 'Singa', emoji: '🦁', habitat: 'darat' },
+      { id: 'h04', name: 'Harimau', emoji: '🐅', habitat: 'darat' },
+      { id: 'h05', name: 'Serigala', emoji: '🐺', habitat: 'darat' },
+      { id: 'h06', name: 'Rubah', emoji: '🦊', habitat: 'darat' },
+      { id: 'h07', name: 'Kijang', emoji: '🦌', habitat: 'darat' },
+      { id: 'h08', name: 'Zebra', emoji: '🦓', habitat: 'darat' },
+      { id: 'h09', name: 'Jerapah', emoji: '🦒', habitat: 'darat' },
+      { id: 'h10', name: 'Gajah', emoji: '🐘', habitat: 'darat' },
+      { id: 'h11', name: 'Badak', emoji: '🦏', habitat: 'darat' },
+      { id: 'h12', name: 'Kangguru', emoji: '🦘', habitat: 'darat' },
+      { id: 'h13', name: 'Koala', emoji: '🐨', habitat: 'darat' },
+      { id: 'h14', name: 'Panda', emoji: '🐼', habitat: 'darat' },
+      { id: 'h15', name: 'Beruang', emoji: '🐻', habitat: 'darat' },
+      { id: 'h16', name: 'Kelinci', emoji: '🐇', habitat: 'darat' },
+      { id: 'h17', name: 'Tupai', emoji: '🐿️', habitat: 'darat' },
+      { id: 'h18', name: 'Kucing', emoji: '🐈', habitat: 'darat' },
+      { id: 'h19', name: 'Anjing', emoji: '🐕', habitat: 'darat' },
+      { id: 'h20', name: 'Kambing', emoji: '🐐', habitat: 'darat' },
+      { id: 'h21', name: 'Unta', emoji: '🐪', habitat: 'darat' },
+      { id: 'h22', name: 'Bison', emoji: '🦬', habitat: 'darat' },
+      { id: 'h23', name: 'Llama', emoji: '🦙', habitat: 'darat' },
+      { id: 'h24', name: 'Landak', emoji: '🦔', habitat: 'darat' },
+      { id: 'h25', name: 'Rakun', emoji: '🦝', habitat: 'darat' },
+      { id: 'h26', name: 'Elang', emoji: '🦅', habitat: 'udara' },
+      { id: 'h27', name: 'Burung Hantu', emoji: '🦉', habitat: 'udara' },
+      { id: 'h28', name: 'Merpati', emoji: '🕊️', habitat: 'udara' },
+      { id: 'h29', name: 'Nuri', emoji: '🦜', habitat: 'udara' },
+      { id: 'h30', name: 'Flamingo', emoji: '🦩', habitat: 'udara' },
+      { id: 'h31', name: 'Merak', emoji: '🦚', habitat: 'udara' },
+      { id: 'h32', name: 'Angsa', emoji: '🦢', habitat: 'udara' },
+      { id: 'h33', name: 'Kelelawar', emoji: '🦇', habitat: 'udara' },
+      { id: 'h34', name: 'Kupu-Kupu', emoji: '🦋', habitat: 'udara' },
+      { id: 'h35', name: 'Lebah', emoji: '🐝', habitat: 'udara' },
+      { id: 'h36', name: 'Kepik', emoji: '🐞', habitat: 'udara' },
+      { id: 'h37', name: 'Rajawali', emoji: '🐦‍🔥', habitat: 'udara' },
+      { id: 'h38', name: 'Burung Biru', emoji: '🐦', habitat: 'udara' },
+      { id: 'h39', name: 'Belalang', emoji: '🦗', habitat: 'udara' },
+      { id: 'h40', name: 'Naga Langit', emoji: '🐉', habitat: 'udara' }
+    ];
+
+    const STUDY_MODULES = {
+      sejarah_pendirian: {
+        page: 'Hal. 102–103',
+        title: 'Berdirinya Bani Umayyah di Damaskus (661–750 M)',
+        html: `<ul class="list-disc pl-4 space-y-1"><li><strong>Pendiri:</strong> Mu'awiyah bin Abu Sufyan bin Harb bin Abd Manaf (41–132 H / 661–750 M, ±90 tahun). Silsilah bertemu Nabi saw. pada <strong>Abd Manaf</strong>.</li><li><strong>Ibu Kota & Sistem:</strong> Dipindah dari Madinah ke <strong>Damaskus</strong>. Sistem berubah dari demokratis menjadi <strong>turun-temurun (monarki)</strong>.</li><li><strong>Ekspansi Awal:</strong> Ke <strong>India</strong> dipimpin <strong>Muhallab bin Abu Sufrah</strong>; ke Barat (Byzantium/Konstantinopel) oleh <strong>Yazid bin Mu'awiyah</strong>.</li></ul>`
+      },
+      khalifah_ekspansi: {
+        page: 'Hal. 103–106',
+        title: '13 Khalifah, Ekspansi Andalusia & Umar bin Abdul Aziz',
+        html: `<ul class="list-disc pl-4 space-y-1"><li><strong>13 Khalifah:</strong> Pertama Mu'awiyah, ke-5 Abd al-Malik, ke-6 Al-Walid, ke-8 Umar bin Abd al-Aziz, terakhir (ke-13) Marwan bin Muhammad.</li><li><strong>Andalusia (711 M):</strong> Masa Al-Walid, <strong>Musa bin Nusair</strong> mengirim <strong>Thariq bin Ziyad</strong> menyeberangi <strong>Selat Gibraltar</strong> (Jabal Thariq).</li><li><strong>Umar bin Abd al-Aziz:</strong> Adil & zuhud, memerintahkan <strong>pengumpulan hadis</strong>, menghapus <strong>jizyah</strong> mualaf, menyamakan non-Arab.</li><li><strong>Keruntuhan (750 M):</strong> Marwan bin Muhammad kalah oleh Abu al-Abbas al-Saffah di <strong>Sungai Zab</strong>. <strong>Abd al-Rahman bin Mu'awiyah</strong> lolos ke Spanyol.</li></ul>`
+      },
+      pemerintahan_hukum: {
+        page: 'Hal. 106–108',
+        title: 'Kemajuan Pemerintahan (5 Diwan), Hukum & Sosial',
+        html: `<ul class="list-disc pl-4 space-y-1"><li><strong>Pejabat:</strong> <em>Al-Hajib</em> (pengawal/pengatur tamu), <em>Sahib al-Kharaj</em> (keuangan), <em>Al-Syurtah</em> (kepolisian), <em>Kadi</em> (hakim).</li><li><strong>5 Diwan:</strong> <strong>Al-Rasa'il</strong> (surat), <strong>Al-Khatam</strong> (pencatatan), <strong>Al-Kharaj</strong> (pendapatan), <strong>Al-Barid</strong> (pos), <strong>Al-Jund</strong> (militer).</li><li><strong>3 Badan Hukum:</strong> <strong>Al-Qada</strong> (peradilan kadi), <strong>Al-Hisbah</strong> (kriminal), <strong>Al-Mazalim</strong> (peninjau keadilan putusan kadi).</li><li><strong>Sosial:</strong> Monumen terbaik adalah <strong>Dome of The Rock</strong> di Yerusalem.</li></ul>`
+      },
+      ekonomi_keagamaan: {
+        page: 'Hal. 109–110',
+        title: 'Kemajuan Ekonomi, Masjid Damaskus & Tokoh Ulama',
+        html: `<ul class="list-disc pl-4 space-y-1"><li><strong>Ekonomi:</strong> Pelabuhan ramai di <strong>Basrah</strong> & <strong>Aden</strong>, cetak mata uang khusus, pajak penghasilan <strong>2,5%</strong>, gaji kadi dari <em>Bait al-Mal</em>.</li><li><strong>Arsitektur:</strong> <strong>Masjid Damaskus</strong> dirancang arsitek <strong>Abu Ubaidah bin Jarrah</strong>; kota <strong>Kairawan</strong> dibangun <strong>Uqbah bin Nafi</strong>.</li><li><strong>Ulama:</strong> Fikih: <strong>Imam Hanafi</strong> & <strong>Imam Malik</strong>. Tasawuf: <strong>Hasan al-Basri</strong> & <strong>Rabi'ah al-Adawiyah</strong>. Tafsir: <strong>Abdullah bin Abbas</strong>, <strong>Abdullah bin Mas'ud</strong>, <strong>Mujahid</strong>.</li></ul>`
+      },
+      pendidikan_nilai: {
+        page: 'Hal. 110–112',
+        title: 'Pendidikan, Ilmuwan, Penyair & Nilai Islami',
+        html: `<ul class="list-disc pl-4 space-y-1"><li><strong>Ilmu Pertama:</strong> <strong>Kimia dan pengobatan</strong>. Pusat kajian: masjid, kuttab, majelis sastra.</li><li><strong>Tokoh:</strong> <strong>Khalid</strong> (penerjemah buku Koptik & Yunani), <strong>Abdullah bin Abbas & Atha bin Rabbah</strong> (fikih Mekah), <strong>Zaid bin Tsabit</strong> (penulis wahyu), <strong>Amir bin Syarahil al-Sya'bi</strong> (hadis Kufah).</li><li><strong>Penyair:</strong> <strong>Al-Akhtal</strong> (istana Abd al-Malik), <strong>Jarir & Al-Farazdaq</strong> (favorit Umar bin Abd al-Aziz), <strong>Jamil & Umar bin Abu Rabi'ah</strong> (lirik cinta).</li></ul>`
+      }
+    };
+
+    // BANK SOAL 90 BUTIR (PAI KELAS 7 KEMENDIKBUD 2021 BAB 5 DAMASKUS HAL 102-112)
+    const QUESTION_BANK = [
+      { id: 1, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Dinasti Bani Umayyah di Damaskus berdiri setelah berakhirnya masa pemerintahan ....', options: ['Khulafaur Rasyidin', 'Bani Abbasiyah', 'Kerajaan Romawi', 'Turki Utsmani'], ans: 0 },
+      { id: 2, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Kurun waktu berkuasanya Dinasti Bani Umayyah di Damaskus adalah sekitar 90 tahun pada ....', options: ['11–40 H / 632–661 M', '41–132 H / 661–750 M', '132–656 H / 750–1258 M', '92–422 H / 711–1031 M'], ans: 1 },
+      { id: 3, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Pendiri sekaligus khalifah pertama Bani Umayyah di Damaskus adalah ....', options: ['Mu\'awiyah bin Abu Sufyan', 'Umar bin Abd al-Aziz', 'Marwan bin Hakam', 'Abd al-Malik bin Marwan'], ans: 0 },
+      { id: 4, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Silsilah Mu\'awiyah bin Abu Sufyan bertemu dengan silsilah Rasulullah saw. pada tokoh bernama ....', options: ['Abd Manaf', 'Hasyim', 'Qusay', 'Abd al-Muttalib'], ans: 0 },
+      { id: 5, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Dalam garis keturunan Quraisy, keluarga Rasulullah saw. dikenal dengan sebutan ....', options: ['Bani Hasyim', 'Bani Umayyah', 'Bani Abbasiyah', 'Bani Tamim'], ans: 0 },
+      { id: 6, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Perubahan sistem pemerintahan yang dilakukan oleh Mu\'awiyah bin Abu Sufyan adalah dari demokratis menjadi ....', options: ['Turun-temurun (Monarki)', 'Parlementer', 'Republik', 'Federasi'], ans: 0 },
+      { id: 7, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Putra Mu\'awiyah yang diwajibkan untuk ditaati rakyat sebagai penerus takhta adalah ....', options: ['Yazid bin Mu\'awiyah', 'Marwan bin Hakam', 'Sulaiman', 'Hisyam'], ans: 0 },
+      { id: 8, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Pada masa Bani Umayyah di Damaskus, para pejabat pemerintahan umumnya berasal dari keturunan ....', options: ['Arab', 'Persia', 'Romawi', 'Turki'], ans: 0 },
+      { id: 9, page: 'Hal. 103', module: 'sejarah_pendirian', q: 'Mu\'awiyah memindahkan pusat pemerintahan Islam dari kota Madinah ke kota ....', options: ['Damaskus', 'Baghdad', 'Kairo', 'Kufah'], ans: 0 },
+      { id: 10, page: 'Hal. 103', module: 'sejarah_pendirian', q: 'Kota Damaskus yang menjadi pusat pemerintahan Bani Umayyah terletak di negara ....', options: ['Suriah', 'Irak', 'Mesir', 'Yordania'], ans: 0 },
+      { id: 11, page: 'Hal. 103', module: 'sejarah_pendirian', q: 'Sebelum menjadi khalifah, Mu\'awiyah berpengalaman menjabat sebagai Gubernur ....', options: ['Syam', 'Kufah', 'Basrah', 'Madinah'], ans: 0 },
+      { id: 12, page: 'Hal. 103', module: 'sejarah_pendirian', q: 'Wilayah kekuasaan Mu\'awiyah saat menjabat Gubernur Syam turut membawahi daerah ....', options: ['Palestina dan Mesir', 'India dan Tiongkok', 'Andalusia dan Prancis', 'Yaman dan Oman'], ans: 0 },
+      { id: 13, page: 'Hal. 103', module: 'sejarah_pendirian', q: 'Untuk memperluas wilayah ke arah timur hingga India, Khalifah Mu\'awiyah mengutus panglima ....', options: ['Muhallab bin Abu Sufrah', 'Musa bin Nusair', 'Thariq bin Ziyad', 'Uqbah bin Nafi'], ans: 0 },
+      { id: 14, page: 'Hal. 103', module: 'sejarah_pendirian', q: 'Pasukan perluasan wilayah ke barat menuju Byzantium (Konstantinopel) pada masa Mu\'awiyah dipimpin oleh ....', options: ['Yazid bin Mu\'awiyah', 'Marwan bin Muhammad', 'Sulaiman bin Abd al-Malik', 'Ibrahim bin al-Walid'], ans: 0 },
+      { id: 15, page: 'Hal. 103', module: 'khalifah_ekspansi', q: 'Berdasarkan catatan ahli sejarah di buku PAI Kelas 7, jumlah seluruh khalifah Bani Umayyah di Damaskus adalah ....', options: ['13 orang', '10 orang', '12 orang', '15 orang'], ans: 0 },
+      { id: 16, page: 'Hal. 103', module: 'khalifah_ekspansi', q: 'Khalifah kedua Bani Umayyah yang memerintah pada tahun 680–683 M adalah ....', options: ['Yazid bin Mu\'awiyah', 'Mu\'awiyah bin Yazid', 'Marwan bin Hakam', 'Abd al-Malik'], ans: 0 },
+      { id: 17, page: 'Hal. 103', module: 'khalifah_ekspansi', q: 'Khalifah ketiga Bani Umayyah yang memerintah singkat (683–684 M) adalah ....', options: ['Mu\'awiyah bin Yazid', 'Marwan bin Hakam', 'Al-Walid bin Yazid', 'Ibrahim bin al-Walid'], ans: 0 },
+      { id: 18, page: 'Hal. 103', module: 'khalifah_ekspansi', q: 'Khalifah keempat Bani Umayyah yang memerintah pada tahun 684–685 M adalah ....', options: ['Marwan bin Hakam', 'Abd al-Malik bin Marwan', 'Sulaiman bin Abd al-Malik', 'Hisyam bin Abd al-Malik'], ans: 0 },
+      { id: 19, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Khalifah kelima Bani Umayyah (685–705 M) yang sukses mengatasi masalah keamanan dalam negeri adalah ....', options: ['Abd al-Malik bin Marwan', 'Al-Walid bin Abd al-Malik', 'Umar bin Abd al-Aziz', 'Yazid bin Abd al-Malik'], ans: 0 },
+      { id: 20, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Untuk memisahkan urusan keuangan dari pemerintahan, Mu\'awiyah mengangkat pejabat khusus bergelar ....', options: ['Sahib al-Kharaj', 'Sahib al-Syurtah', 'Al-Hajib', 'Katib al-Jund'], ans: 0 },
+      { id: 21, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Khalifah keenam Bani Umayyah (705–715 M) yang membawa wilayah Islam hingga Andalusia adalah ....', options: ['Al-Walid bin Abd al-Malik', 'Sulaiman bin Abd al-Malik', 'Hisyam bin Abd al-Malik', 'Marwan bin Muhammad'], ans: 0 },
+      { id: 22, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Khalifah ketujuh Bani Umayyah yang memerintah pada tahun 715–717 M adalah ....', options: ['Sulaiman bin Abd al-Malik', 'Umar bin Abd al-Aziz', 'Yazid bin Abd al-Malik', 'Al-Walid bin Yazid'], ans: 0 },
+      { id: 23, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Khalifah kesepuluh Bani Umayyah yang memerintah cukup lama (724–743 M) adalah ....', options: ['Hisyam bin Abd al-Malik', 'Yazid bin Abd al-Malik', 'Ibrahim bin al-Walid', 'Marwan bin Hakam'], ans: 0 },
+      { id: 24, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Panglima perang yang berjasa membuka perluasan wilayah di Afrika Utara dan mengutus Thariq bin Ziyad ke Spanyol adalah ....', options: ['Musa bin Nusair', 'Muhallab bin Abu Sufrah', 'Abu Ubaidah bin Jarrah', 'Amr bin Ash'], ans: 0 },
+      { id: 25, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Thariq bin Ziyad berhasil menyeberang dan menduduki selat antara Afrika dan Spanyol pada tahun ....', options: ['711 M', '661 M', '750 M', '685 M'], ans: 0 },
+      { id: 26, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Nama Selat Gibraltar berasal dari bahasa Arab "Jabal Thariq" yang berarti ....', options: ['Gunung Thariq', 'Lembah Thariq', 'Lautan Thariq', 'Kota Thariq'], ans: 0 },
+      { id: 27, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Wilayah Spanyol pada masa kejayaan Bani Umayyah dikenal dengan nama ....', options: ['Andalusia', 'Baghdad', 'Kairawan', 'Byzantium'], ans: 0 },
+      { id: 28, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Khalifah ke-8 Bani Umayyah (717–720 M) yang terkenal sangat bertakwa, adil, dan zuhud adalah ....', options: ['Umar bin Abd al-Aziz', 'Al-Walid bin Abd al-Malik', 'Hisyam bin Abd al-Malik', 'Mu\'awiyah bin Yazid'], ans: 0 },
+      { id: 29, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Bukti kezuhudan Umar bin Abd al-Aziz saat menjabat khalifah adalah menyerahkan tanah dan perhiasan istrinya ke ....', options: ['Baitul Mal', 'Istana Damaskus', 'Pasukan Militer', 'Para Penyair'], ans: 0 },
+      { id: 30, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Tiga kelompok yang berhasil didamaikan pada masa Khalifah Umar bin Abd al-Aziz adalah ....', options: ['Mu\'awiyah, Khawarij, dan Syi\'ah', 'Romawi, Persia, dan Mesir', 'Arab, Yunani, dan India', 'Mekah, Madinah, dan Kufah'], ans: 0 },
+      { id: 31, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Kebijakan Umar bin Abd al-Aziz bagi orang yang baru masuk Islam (mualaf) adalah ....', options: ['Menghentikan pembayaran jizyah', 'Mewajibkan pajak ganda', 'Memindahkan ke Damaskus', 'Menjadikan pasukan'], ans: 0 },
+      { id: 32, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Dalam bidang keilmuan, Khalifah Umar bin Abd al-Aziz memerintahkan untuk melakukan ....', options: ['Pengumpulan hadis', 'Penerjemahan buku Yunani', 'Pembangunan pelabuhan Aden', 'Pembuatan mata uang'], ans: 0 },
+      { id: 33, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Khalifah terakhir (ke-13) Bani Umayyah di Damaskus yang memerintah tahun 744–750 M adalah ....', options: ['Marwan bin Muhammad', 'Ibrahim bin al-Walid', 'Al-Walid bin Yazid', 'Yazid bin Abd al-Malik'], ans: 0 },
+      { id: 34, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Tokoh dari keluarga Abbasiyah yang mengalahkan pasukan Marwan bin Muhammad pada tahun 750 M adalah ....', options: ['Abu al-Abbas al-Saffah', 'Harun al-Rasyid', 'Al-Ma\'mun', 'Abu Ja\'far al-Mansur'], ans: 0 },
+      { id: 35, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Pertempuran penentu yang mengakhiri kekuasaan Bani Umayyah di Damaskus terjadi di ....', options: ['Sungai Zab', 'Sungai Eufrat', 'Sungai Tigris', 'Lembah Yarmuk'], ans: 0 },
+      { id: 36, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Setelah kalah di Sungai Zab, Khalifah Marwan bin Muhammad tertangkap di sekitar ....', options: ['Sungai Nil', 'Laut Merah', 'Kota Basrah', 'Selat Gibraltar'], ans: 0 },
+      { id: 37, page: 'Hal. 106', module: 'khalifah_ekspansi', q: 'Bangsawan keturunan Bani Umayyah yang berhasil lolos ke Spanyol dan mendirikan pemerintahan Islam di sana adalah ....', options: ['Abd al-Rahman bin Mu\'awiyah', 'Sulaiman bin Abd al-Malik', 'Musa bin Nusair', 'Ibrahim bin al-Walid'], ans: 0 },
+      { id: 38, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Sistem administrasi pemerintahan Bani Umayyah merupakan penyempurnaan dari sistem yang dirintis Khalifah ....', options: ['Umar bin Khattab', 'Abu Bakar ash-Shiddiq', 'Utsman bin Affan', 'Ali bin Abi Thalib'], ans: 0 },
+      { id: 39, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Pemimpin tingkat provinsi pada masa Bani Umayyah disebut dengan istilah ....', options: ['Wali atau Amir', 'Kadi atau Mufti', 'Katib atau Hajib', 'Diwan atau Syurtah'], ans: 0 },
+      { id: 40, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Pejabat istana yang bertugas sebagai pengawal, kepala rumah tangga istana, dan pengatur tamu khalifah adalah ....', options: ['Al-Hajib', 'Al-Katib', 'Al-Qadi', 'Sahib al-Kharaj'], ans: 0 },
+      { id: 41, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Pejabat pemerintahan daerah yang bertugas memelihara keamanan dan kepolisian adalah ....', options: ['Sahib al-Syurtah', 'Sahib al-Kharaj', 'Al-Hajib', 'Katib al-Rasa\'il'], ans: 0 },
+      { id: 42, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Di antara lima katib (sekretaris pusat), yang bertugas sebagai panitera pengadilan adalah ....', options: ['Sekretaris Kadi', 'Katib al-Jund', 'Katib al-Kharaj', 'Katib al-Rasa\'il'], ans: 0 },
+      { id: 43, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Departemen yang mengurusi surat-surat negara dari khalifah ke gubernur dan sebaliknya adalah ....', options: ['Diwan al-Rasa\'il', 'Diwan al-Khatam', 'Diwan al-Kharaj', 'Diwan al-Barid'], ans: 0 },
+      { id: 44, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Lembaga pencatatan yang meregistrasi dan menyalin keputusan khalifah agar tidak dipalsukan adalah ....', options: ['Diwan al-Khatam', 'Diwan al-Rasa\'il', 'Diwan al-Jund', 'Diwan al-Barid'], ans: 0 },
+      { id: 45, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Departemen yang khusus mengelola pendapatan dan keuangan negara disebut ....', options: ['Diwan al-Kharaj', 'Diwan al-Jund', 'Diwan al-Barid', 'Diwan al-Khatam'], ans: 0 },
+      { id: 46, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Layanan pos dan pengiriman informasi berita dari pemerintah pusat ke daerah dikelola oleh ....', options: ['Diwan al-Barid', 'Diwan al-Kharaj', 'Diwan al-Rasa\'il', 'Diwan al-Jund'], ans: 0 },
+      { id: 47, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Departemen pertahanan yang mengorganisasi kekuatan militer dan angkatan perang adalah ....', options: ['Diwan al-Jund', 'Diwan al-Barid', 'Diwan al-Khatam', 'Diwan al-Rasa\'il'], ans: 0 },
+      { id: 48, page: 'Hal. 108', module: 'pemerintahan_hukum', q: 'Tiga badan pelaksana hukum pada masa Bani Umayyah terdiri atas ....', options: ['Al-Qada, Al-Hisbah, dan Al-Mazalim', 'Al-Katib, Al-Hajib, dan Al-Amir', 'Al-Rasa\'il, Al-Khatam, dan Al-Barid', 'Al-Jund, Al-Syurtah, dan Al-Kharaj'], ans: 0 },
+      { id: 49, page: 'Hal. 108', module: 'pemerintahan_hukum', q: 'Badan peradilan yang dipimpin seorang kadi dan memutus perkara berdasar Al-Qur\'an, sunah, serta ijtihad adalah ....', options: ['Al-Qada', 'Al-Hisbah', 'Al-Mazalim', 'Al-Syurtah'], ans: 0 },
+      { id: 50, page: 'Hal. 108', module: 'pemerintahan_hukum', q: 'Badan hukum yang menangani masalah-masalah kriminal dan ketertiban umum disebut ....', options: ['Al-Hisbah', 'Al-Qada', 'Al-Mazalim', 'Al-Khatam'], ans: 0 },
+      { id: 51, page: 'Hal. 108', module: 'pemerintahan_hukum', q: 'Badan hukum tertinggi yang meninjau ulang kesahihan dan keadilan putusan kadi adalah ....', options: ['Al-Mazalim', 'Al-Hisbah', 'Al-Qada', 'Al-Barid'], ans: 0 },
+      { id: 52, page: 'Hal. 108', module: 'pemerintahan_hukum', q: 'Dalam bidang sosial, terbukanya hubungan antarbangsa Arab Muslim terjadi dengan bangsa ....', options: ['Mesir, Persia, dan Eropa', 'Jepang, Korea, dan Amerika', 'Australia, Brasil, dan Kanada', 'Rusia, Polandia, dan Swedia'], ans: 0 },
+      { id: 53, page: 'Hal. 108', module: 'pemerintahan_hukum', q: 'Bangunan monumen terbaik di Yerusalem yang didirikan pada masa Bani Umayyah adalah ....', options: ['Dome of The Rock', 'Taj Mahal', 'Menara Eiffel', 'Istana Alhambra'], ans: 0 },
+      { id: 54, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Dua pelabuhan dagang yang sangat ramai dan makmur pada masa Bani Umayyah adalah ....', options: ['Basrah di Teluk Persia dan Aden', 'Iskandariyah dan Konstantinopel', 'Jeddah dan Cordoba', 'Malaka dan Sunda Kelapa'], ans: 0 },
+      { id: 55, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Persentase pajak penghasilan yang ditetapkan pada zaman Khalifah Mu\'awiyah bin Abu Sufyan adalah ....', options: ['2,5%', '1,5%', '5%', '10%'], ans: 0 },
+      { id: 56, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Untuk menjaga independensi agar bebas dari pengaruh pejabat, seorang kadi diberi gaji tetap dari ....', options: ['Bait al-Mal', 'Pajak Kerajaan Romawi', 'Sumbangan Pedagang', 'Harta Pribadi Gubernur'], ans: 0 },
+      { id: 57, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Pada bidang ekonomi, Bani Umayyah mencetak alat tukar perdagangan berupa ....', options: ['Mata uang khusus', 'Surat utang kertas', 'Barter rempah-rempah', 'Kartu logam Romawi'], ans: 0 },
+      { id: 58, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Arsitektur bangunan keagamaan pada masa Bani Umayyah merupakan perpaduan gaya Islam dengan gaya ....', options: ['Persia', 'Tiongkok', 'India', 'Skandinavia'], ans: 0 },
+      { id: 59, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Masjid Agung Damaskus yang megah dibangun pada masa pemerintahan Khalifah ....', options: ['Al-Walid bin Abd al-Malik', 'Mu\'awiyah bin Abu Sufyan', 'Umar bin Abd al-Aziz', 'Marwan bin Muhammad'], ans: 0 },
+      { id: 60, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Arsitek terkenal yang merancang pembangunan Masjid Damaskus adalah ....', options: ['Abu Ubaidah bin Jarrah', 'Uqbah bin Nafi', 'Musa bin Nusair', 'Zaid bin Tsabit'], ans: 0 },
+      { id: 61, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Kota baru bernama Kota Kairawan dibangun pada masa Bani Umayyah oleh tokoh bernama ....', options: ['Uqbah bin Nafi', 'Thariq bin Ziyad', 'Muhallab bin Abu Sufrah', 'Abu Ubaidah'], ans: 0 },
+      { id: 62, page: 'Hal. 110', module: 'ekonomi_keagamaan', q: 'Dua imam mazhab fikih besar yang muncul pada masa Bani Umayyah adalah ....', options: ['Imam Hanafi dan Imam Malik bin Anas', 'Imam Syafi\'i dan Imam Ahmad bin Hanbal', 'Imam Ghazali dan Imam Nawawi', 'Imam Bukhari dan Imam Muslim'], ans: 0 },
+      { id: 63, page: 'Hal. 110', module: 'ekonomi_keagamaan', q: 'Dua tokoh ulama terkenal di bidang tasawuf pada masa Bani Umayyah adalah ....', options: ['Hasan al-Basri dan Rabi\'ah al-Adawiyah', 'Sa\'ad bin Zubair dan Mujahid', 'Al-Akhtal dan Al-Farazdaq', 'Zaid bin Tsabit dan Atha bin Rabbah'], ans: 0 },
+      { id: 64, page: 'Hal. 110', module: 'ekonomi_keagamaan', q: 'Mujahid yang merupakan tokoh bidang tafsir adalah murid langsung dari ....', options: ['Abdullah bin Abbas', 'Abdullah bin Mas\'ud', 'Umar bin Abd al-Aziz', 'Hasan al-Basri'], ans: 0 },
+      { id: 65, page: 'Hal. 110', module: 'ekonomi_keagamaan', q: 'Tokoh ahli tafsir yang terkenal di kota Mekah pada masa Bani Umayyah adalah ....', options: ['Abdullah bin Mas\'ud', 'Zaid bin Tsabit', 'Imam Malik', 'Uqbah bin Nafi'], ans: 0 },
+      { id: 66, page: 'Hal. 110', module: 'pendidikan_nilai', q: 'Disiplin ilmu non-keagamaan yang pertama kali dikembangkan pada masa Bani Umayyah adalah ....', options: ['Ilmu kimia dan pengobatan', 'Ilmu geografi dan sosiologi', 'Ilmu pelayaran dan pertanian', 'Ilmu arsitektur kapal'], ans: 0 },
+      { id: 67, page: 'Hal. 111', module: 'pendidikan_nilai', q: 'Tiga tempat yang menjadi pusat kegiatan kajian ilmiah pada masa Bani Umayyah adalah ....', options: ['Masjid, kuttab, dan majelis sastra', 'Pasar, pelabuhan, dan istana', 'Benteng, barak, dan penjara', 'Kantor pos, kebun, dan sungai'], ans: 0 },
+      { id: 68, page: 'Hal. 111', module: 'pendidikan_nilai', q: 'Ilmuwan pertama yang menerjemahkan buku berbahasa Koptik dan Yunani tentang astrologi, kimia, dan kedokteran adalah ....', options: ['Khalid', 'Zaid bin Tsabit', 'Al-Akhtal', 'Amir bin Syarahil'], ans: 0 },
+      { id: 69, page: 'Hal. 111', module: 'pendidikan_nilai', q: 'Ulama pertama yang mendalami ilmu fikih di Mekah bersama muridnya Atha bin Rabbah adalah ....', options: ['Abdullah bin Abbas', 'Hasan al-Basri', 'Umar bin Abu Rabi\'ah', 'Jarir'], ans: 0 },
+      { id: 70, page: 'Hal. 111', module: 'pendidikan_nilai', q: 'Sahabat Nabi di Madinah yang menjadi sekretaris Nabi saw. dalam menuliskan wahyu adalah ....', options: ['Zaid bin Tsabit', 'Sa\'ad bin Zubair', 'Mujahid', 'Uqbah bin Nafi'], ans: 0 },
+      { id: 71, page: 'Hal. 111', module: 'pendidikan_nilai', q: 'Selain Hasan al-Basri dan Ibn Syihab al-Zuhri, ahli hadis otoritatif yang berasal dari Kufah adalah ....', options: ['Amir bin Syarahil al-Sya\'bi', 'Al-Farazdaq', 'Umar bin Abu Rabi\'ah', 'Khalid'], ans: 0 },
+      { id: 72, page: 'Hal. 112', module: 'pendidikan_nilai', q: 'Penyair istana terkenal pada masa pemerintahan Khalifah Abd al-Malik bin Marwan adalah ....', options: ['Al-Akhtal', 'Jarir', 'Al-Farazdaq', 'Jamil'], ans: 0 },
+      { id: 73, page: 'Hal. 112', module: 'pendidikan_nilai', q: 'Dua penyair favorit pada masa Khalifah Umar bin Abd al-Aziz adalah ....', options: ['Jarir dan Al-Farazdaq', 'Al-Akhtal dan Jamil', 'Jamil dan Umar bin Abu Rabi\'ah', 'Atha dan Mujahid'], ans: 0 },
+      { id: 74, page: 'Hal. 112', module: 'pendidikan_nilai', q: 'Dua tokoh penyair lirik cinta pada masa Bani Umayyah (halaman 112) adalah ....', options: ['Jamil dan Umar bin Abu Rabi\'ah', 'Jarir dan Al-Farazdaq', 'Al-Akhtal dan Khalid', 'Sa\'ad bin Zubair dan Mujahid'], ans: 0 },
+      { id: 75, page: 'Hal. 112', module: 'pendidikan_nilai', q: 'Manakah yang BUKAN nilai Islami yang dapat diteladani dari sejarah Bani Umayyah di Damaskus?', options: ['Membeda-bedakan teman berdasar suku bangsa', 'Mencontoh semangat menuntut ilmu', 'Menguatkan persatuan dan kesatuan', 'Menumbuhkan semangat cinta tanah air'], ans: 0 },
+      { id: 76, page: 'Hal. 102', module: 'sejarah_pendirian', q: 'Keturunan Umayyah yang memegang tampuk kekhalifahan setelah Khulafaur Rasyidin disebut ....', options: ['Bani Umayyah', 'Bani Hasyim', 'Bani Abbas', 'Bani Israil'], ans: 0 },
+      { id: 77, page: 'Hal. 103', module: 'sejarah_pendirian', q: 'Penaklukan Suriah, Palestina, Romawi, dan Mesir sebelumnya pernah dipimpin langsung oleh pasukan ....', options: ['Mu\'awiyah bin Abu Sufyan', 'Marwan bin Muhammad', 'Al-Walid bin Yazid', 'Ibrahim bin al-Walid'], ans: 0 },
+      { id: 78, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Khalifah ke-9 Bani Umayyah yang memerintah pada tahun 720–724 M adalah ....', options: ['Yazid bin Abd al-Malik', 'Umar bin Abd al-Aziz', 'Hisyam bin Abd al-Malik', 'Al-Walid bin Yazid'], ans: 0 },
+      { id: 79, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Khalifah ke-11 Bani Umayyah yang memerintah pada tahun 743–744 M adalah ....', options: ['Al-Walid bin Yazid', 'Ibrahim bin al-Walid', 'Marwan bin Hakam', 'Sulaiman bin Abd al-Malik'], ans: 0 },
+      { id: 80, page: 'Hal. 104', module: 'khalifah_ekspansi', q: 'Khalifah ke-12 Bani Umayyah yang memerintah singkat pada tahun 744 M adalah ....', options: ['Ibrahim bin al-Walid', 'Al-Walid bin Yazid', 'Marwan bin Muhammad', 'Mu\'awiyah bin Yazid'], ans: 0 },
+      { id: 81, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Terhadap warga negara yang bukan beragama Arab (mawali), Khalifah Umar bin Abd al-Aziz bersikap ....', options: ['Menyamakan kedudukan dengan orang Arab', 'Membedakan hak hukumnya', 'Melarang tinggal di Damaskus', 'Mewajibkan pajak ganda'], ans: 0 },
+      { id: 82, page: 'Hal. 105', module: 'khalifah_ekspansi', q: 'Untuk mendorong kesejahteraan pejabat daerah, Umar bin Abd al-Aziz mengambil kebijakan ....', options: ['Menaikkan gaji para gubernur', 'Menghapus gaji hakim', 'Menutup layanan pos', 'Membubarkan militer'], ans: 0 },
+      { id: 83, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Sekretaris negara yang bertugas membantu gubernur atau khalifah di bidang administrasi disebut ....', options: ['Katib', 'Hajib', 'Kadi', 'Wali'], ans: 0 },
+      { id: 84, page: 'Hal. 107', module: 'pemerintahan_hukum', q: 'Di antara lima katib pemerintahan pusat, katib yang mengurusi bidang militer adalah ....', options: ['Katib al-Jund', 'Katib al-Kharaj', 'Katib al-Syurtah', 'Katib al-Rasa\'il'], ans: 0 },
+      { id: 85, page: 'Hal. 108', module: 'pemerintahan_hukum', q: 'Sumber hukum yang digunakan badan Al-Qada dalam memutuskan perkara oleh seorang kadi adalah ....', options: ['Al-Qur\'an, sunah, dan ijtihad', 'Adat istiadat kerajaan Romawi', 'Perintah tertulis gubernur saja', 'Undang-undang bangsa Persia'], ans: 0 },
+      { id: 86, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: 'Besarnya pajak pendapatan 2,5% yang ditetapkan Mu\'awiyah hampir sama dengan aturan Islam tentang ....', options: ['Zakat penghasilan', 'Denda kriminal', 'Jizyah perang', 'Wakaf masjid'], ans: 0 },
+      { id: 87, page: 'Hal. 110', module: 'ekonomi_keagamaan', q: 'Selain Abdullah bin Abbas dan Abdullah bin Mas\'ud, tokoh ahli tafsir pada halaman 110 adalah ....', options: ['Sa\'ad bin Zubair dan Mujahid', 'Al-Akhtal dan Al-Farazdaq', 'Jarir dan Umar bin Abu Rabi\'ah', 'Khalid dan Uqbah bin Nafi'], ans: 0 },
+      { id: 88, page: 'Hal. 111', module: 'pendidikan_nilai', q: 'Tiga ilmu bahasa yang berkembang pesat pada masa Bani Umayyah (halaman 111) adalah ....', options: ['Nahwu, bahasa, dan sastra', 'Kimia, fisika, dan biologi', 'Ekonomi, hukum, dan politik', 'Arsitektur, lukis, dan pahat'], ans: 0 },
+      { id: 89, page: 'Hal. 111', module: 'pendidikan_nilai', q: 'Buku berbahasa Koptik dan Yunani yang diterjemahkan oleh ilmuwan Khalid membahas tentang ....', options: ['Astrologi, kimia, dan kedokteran', 'Strategi perang laut dan darat', 'Sejarah raja-raja Eropa Barat', 'Cara berdagang di pelabuhan'], ans: 0 },
+      { id: 90, page: 'Hal. 112', module: 'pendidikan_nilai', q: 'Berikut ini merupakan sikap pelajar yang meneladani nilai Islami dari sejarah Bani Umayyah, KECUALI ....', options: ['Menolak berteman dengan teman beda suku', 'Tekun menuntut ilmu pengetahuan', 'Menjaga persatuan dan kesatuan bangsa', 'Bertanggung jawab dan cinta tanah air'], ans: 0 },
+
+      // === 30 SOAL HOTS ADAPTASI TKA LITERASI & NUMERASI (BAB 5 HAL. 102-112) ===
+      { id: 91, hots: true, page: 'Hal. 102', module: 'sejarah_pendirian', q: '[Numerasi Lini Masa] Bani Umayyah di Damaskus berkuasa sejak tahun 661 M hingga runtuh pada 750 M. Berapa tahun total rentang masa kekuasaan dinasti tersebut?', options: ['89 tahun', '79 tahun', '91 tahun', '99 tahun'], ans: 0 },
+      { id: 92, hots: true, page: 'Hal. 103', module: 'sejarah_pendirian', q: '[Numerasi Lini Masa] Mu\'awiyah bin Abu Sufyan memerintah tahun 661–680 M, sedangkan Umar bin Abd al-Aziz tahun 717–720 M. Berapa selisih lama masa jabatan kedua khalifah tersebut?', options: ['16 tahun', '14 tahun', '19 tahun', '22 tahun'], ans: 0 },
+      { id: 93, hots: true, page: 'Hal. 104', module: 'khalifah_ekspansi', q: '[Numerasi Data] Dari total 13 khalifah Bani Umayyah di Damaskus (661–750 M), dua khalifah dengan masa jabatan paling lama masing-masing sekitar 19 tahun (Mu\'awiyah & Hisyam). Berapa persen gabungan lama jabatan keduanya dari total 89 tahun?', options: ['Sekitar 42,7%', 'Sekitar 21,3%', 'Sekitar 65,0%', 'Sekitar 15,5%'], ans: 0 },
+      { id: 94, hots: true, page: 'Hal. 104', module: 'khalifah_ekspansi', q: '[Numerasi Sejarah] Al-Walid bin Abd al-Malik memimpin selama 10 tahun (705–715 M) dan berhasil membangun Masjid Agung Damaskus serta memperluas wilayah ke Andalusia. Jika 1 periode kepemimpinan modern 5 tahun, masa jabatannya setara ....', options: ['2 periode penuh', '3 periode penuh', '1,5 periode', '4 periode penuh'], ans: 0 },
+      { id: 95, hots: true, page: 'Hal. 105', module: 'khalifah_ekspansi', q: '[Literasi Analisis] Umar bin Abd al-Aziz menghapus pajak jizyah bagi mualaf dan menaikkan gaji gubernur agar tidak korupsi. Apa dampak logis jangka panjang dari dua kebijakan ini terhadap pemerintahan?', options: ['Kepercayaan publik meningkat dan penyalahgunaan wewenang menurun', 'Penerimaan pajak melonjak drastis karena pungutan liar', 'Rakyat non-Muslim terpaksa pindah ke ibu kota Damaskus', 'Gubernur berhenti menjalankan tugas pengumpulan hadis'], ans: 0 },
+      { id: 96, hots: true, page: 'Hal. 105', module: 'khalifah_ekspansi', q: '[Literasi Evaluasi] Meskipun hanya memerintah 3 tahun (717–720 M), Umar bin Abd al-Aziz mendamaikan kelompok Mu\'awiyah, Khawarij, dan Syi\'ah serta menyamakan kedudukan mawali. Pelajaran kepemimpinan utama dari fakta tersebut adalah ....', options: ['Kualitas keadilan dan rekonsiliasi lebih menentukan daripada lamanya jabatan', 'Kekuasaan militer mutlak lebih efektif daripada dialog sosial', 'Kebijakan ekonomi hanya berhasil jika jabatan lebih dari 15 tahun', 'Masyarakat hanya patuh apabila seluruh pajak dihapuskan total'], ans: 0 },
+      { id: 97, hots: true, page: 'Hal. 105', module: 'khalifah_ekspansi', q: '[Numerasi Lini Masa] Jika Khalifah Hisyam bin Abd al-Malik memerintah tahun 724–743 M dan Marwan bin Muhammad memerintah tahun 744–750 M, perbandingan lama jabatan Hisyam terhadap Marwan adalah ....', options: ['19 : 6', '10 : 6', '19 : 9', '12 : 4'], ans: 0 },
+      { id: 98, hots: true, page: 'Hal. 103', module: 'sejarah_pendirian', q: '[Literasi Sejarah] Pusat pemerintahan dipindahkan Mu\'awiyah dari Madinah ke Damaskus setelah peristiwa Amul Jama\'ah. Pertimbangan strategis paling rasional dari pemindahan ibu kota tersebut adalah ....', options: ['Damaskus merupakan basis dukungan kuat Mu\'awiyah sejak menjadi gubernur Suriah', 'Madinah tidak memiliki masjid untuk kegiatan ibadah kaum Muslimin', 'Damaskus berbatasan langsung dengan samudra di wilayah Andalusia', 'Penduduk Madinah seluruhnya berpindah profesi menjadi pedagang laut'], ans: 0 },
+      { id: 99, hots: true, page: 'Hal. 107', module: 'pemerintahan_hukum', q: '[Literasi Kasus Tata Kelola] Seorang gubernur mengirim laporan resmi kepada khalifah, namun di tengah jalan surat tersebut rawan dipalsukan pihak tidak bertanggung jawab. Lembaga manakah yang paling tepat menangani pencegahan pemalsuan surat tersebut?', options: ['Diwan al-Khatam', 'Diwan al-Jund', 'Diwan al-Kharaj', 'Sahib al-Syurtah'], ans: 0 },
+      { id: 100, hots: true, page: 'Hal. 107', module: 'pemerintahan_hukum', q: '[Literasi Analisis] Dalam struktur administrasi pusat Bani Umayyah terdapat 5 Katib dan 5 Diwan. Jika pemerintah ingin mempercepat pengiriman berita darurat dari Damaskus ke provinsi Mesir, departemen yang langsung digerakkan adalah ....', options: ['Diwan al-Barid', 'Diwan al-Kharaj', 'Diwan al-Khatam', 'Katib al-Jund'], ans: 0 },
+      { id: 101, hots: true, page: 'Hal. 108', module: 'pemerintahan_hukum', q: '[Literasi Kasus Hukum] Di pasar kota Damaskus terjadi tindak penipuan timbangan dan keributan umum. Badan pelaksana hukum yang berwenang langsung menangani kasus ketertiban umum dan kriminal ringan tersebut adalah ....', options: ['Al-Hisbah', 'Al-Mazalim', 'Al-Qada', 'Diwan al-Khatam'], ans: 0 },
+      { id: 102, hots: true, page: 'Hal. 108', module: 'pemerintahan_hukum', q: '[Literasi Kasus Hukum] Seorang warga merasa putusan hakim (kadi) di pengadilan Al-Qada tidak adil dan ingin mengajukan peninjauan ulang. Lembaga tertinggi yang berwenang memeriksa kembali putusan kadi tersebut adalah ....', options: ['Al-Mazalim', 'Al-Hisbah', 'Katib al-Rasa\'il', 'Al-Hajib'], ans: 0 },
+      { id: 103, hots: true, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: '[Numerasi Ekonomi] Mu\'awiyah menetapkan pajak penghasilan sebesar 2,5%. Jika seorang pedagang di Pelabuhan Basrah memperoleh penghasilan bersih 4.000 dinar dalam setahun, berapa dinar pajak yang wajib ia bayarkan?', options: ['100 dinar', '250 dinar', '40 dinar', '160 dinar'], ans: 0 },
+      { id: 104, hots: true, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: '[Numerasi Ekonomi] Pedagang A di Pelabuhan Aden berpenghasilan 6.000 dinar dan Pedagang B berpenghasilan 10.000 dinar. Dengan tarif pajak penghasilan 2,5% ala Mu\'awiyah, berapa total pajak yang diterima negara dari keduanya?', options: ['400 dinar', '250 dinar', '350 dinar', '500 dinar'], ans: 0 },
+      { id: 105, hots: true, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: '[Numerasi Ekonomi] Jika seorang kadi menerima gaji tetap dari Baitul Mal sebesar 120 dinar per bulan agar tetap independen, berapa total anggaran gaji kadi tersebut selama 1 tahun penuh?', options: ['1.440 dinar', '1.200 dinar', '1.080 dinar', '1.560 dinar'], ans: 0 },
+      { id: 106, hots: true, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: '[Literasi Evaluasi] Mengapa kebijakan Bani Umayyah menggaji kadi secara tetap dari Baitul Mal sangat penting bagi penegakan hukum yang adil?', options: ['Agar hakim bebas dari suap dan pengaruh pejabat atau pihak kaya yang berperkara', 'Agar hakim dapat merangkap sebagai pedagang di pelabuhan Basrah', 'Supaya pengadilan tidak perlu lagi merujuk pada Al-Qur\'an dan sunah', 'Supaya warga tidak perlu membayar pajak penghasilan ke negara'], ans: 0 },
+      { id: 107, hots: true, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: '[Literasi Ekonomi] Pencetakan mata uang khusus oleh Bani Umayyah dan ramainya Pelabuhan Basrah serta Aden menunjukkan keterkaitan erat antara ....', options: ['Kemandirian sistem moneter dengan kelancaran perdagangan internasional', 'Penghapusan seluruh aktivitas perdagangan darat di Jazirah Arab', 'Penutupan pelabuhan bagi pedagang dari luar wilayah Islam', 'Penggunaan sistem barter sebagai alat tukar utama di kota'], ans: 0 },
+      { id: 108, hots: true, page: 'Hal. 110', module: 'pendidikan_nilai', q: '[Literasi Keilmuan] Sebelum Bani Umayyah, kajian ilmu berfokus pada agama. Dikembangkannya ilmu kimia dan pengobatan sebagai disiplin non-keagamaan pertama membuktikan bahwa peradaban Islam saat itu ....', options: ['Mengintegrasikan ilmu agama dengan sains terapan untuk kemaslahatan hidup', 'Meninggalkan kajian Al-Qur\'an dan hadis demi ilmu kimia semata', 'Melarang ulama tafsir dan fikih mengajar di masjid maupun kuttab', 'Hanya membolehkan bangsa Yunani mempelajari ilmu kedokteran'], ans: 0 },
+      { id: 109, hots: true, page: 'Hal. 111', module: 'pendidikan_nilai', q: '[Literasi Analisis] Ilmuwan Khalid menerjemahkan buku-buku berbahasa Koptik dan Yunani tentang astrologi, kimia, dan kedokteran ke bahasa Arab. Dampak paling nyata dari gerakan penerjemahan ini adalah ....', options: ['Khazanah sains dunia terdahulu dapat dipelajari dan dikembangkan ilmuwan Muslim', 'Bahasa Arab tidak lagi digunakan dalam penulisan karya sastra istana', 'Seluruh naskah berbahasa Yunani dimusnahkan setelah diterjemahkan', 'Kegiatan kuttab untuk anak-anak dihentikan di seluruh provinsi'], ans: 0 },
+      { id: 110, hots: true, page: 'Hal. 111', module: 'pendidikan_nilai', q: '[Literasi Kontekstual] Pada masa Bani Umayyah terdapat 3 pusat kajian ilmiah: masjid, kuttab, dan majelis sastra. Jika dianalogikan dengan ekosistem pendidikan saat ini, fungsi kuttab paling mirip dengan ....', options: ['Sekolah dasar tempat belajar membaca, menulis, dan dasar keagamaan', 'Gedung parlemen tempat merancang undang-undang militer negara', 'Pelabuhan dagang tempat pertukaran mata uang antarnegara', 'Kantor pos negara yang mendistribusikan surat gubernur'], ans: 0 },
+      { id: 111, hots: true, page: 'Hal. 107', module: 'pemerintahan_hukum', q: '[Numerasi Struktur] Pemerintah pusat Bani Umayyah memiliki 5 Katib dan 5 Diwan. Jika setiap lembaga dipimpin 1 kepala dan dibantu 3 staf ahli, berapa total pejabat inti pada 5 Diwan tersebut?', options: ['20 orang', '15 orang', '25 orang', '10 orang'], ans: 0 },
+      { id: 112, hots: true, page: 'Hal. 105', module: 'khalifah_ekspansi', q: '[Numerasi Lini Masa] Bani Umayyah di Damaskus runtuh pada 750 M dalam Pertempuran Sungai Zab, lalu Abd al-Rahman bin Mu\'awiyah mendirikan pemerintahan di Spanyol pada 756 M. Berapa tahun jeda kebangkitan kembali tersebut?', options: ['6 tahun', '10 tahun', '16 tahun', '4 tahun'], ans: 0 },
+      { id: 113, hots: true, page: 'Hal. 110', module: 'ekonomi_keagamaan', q: '[Literasi Analisis Tokoh] Pada masa Bani Umayyah lahir imam mazhab (Hanafi & Malik), ahli tasawuf (Hasan al-Basri & Rabi\'ah al-Adawiyah), serta ahli tafsir (Mujahid & Sa\'ad bin Zubair). Fakta ini menunjukkan bahwa ....', options: ['Kebebasan dan dukungan terhadap kajian keilmuan Islam berkembang di berbagai bidang sekaligus', 'Hanya satu bidang ilmu agama yang diizinkan berkembang oleh khalifah', 'Seluruh ulama wajib tinggal di istana Damaskus sebagai penyair', 'Ilmu fikih baru muncul setelah runtuhnya Bani Umayyah di Sungai Zab'], ans: 0 },
+      { id: 114, hots: true, page: 'Hal. 112', module: 'pendidikan_nilai', q: '[Literasi Analisis] Khalifah Abd al-Malik bin Marwan mendukung penyair istana Al-Akhtal, sedangkan Umar bin Abd al-Aziz menyukai Jarir dan Al-Farazdaq. Fenomena ini menggambarkan bahwa tradisi istana Bani Umayyah ....', options: ['Menghargai karya sastra dan kefasihan berbahasa sebagai bagian dari budaya intelektual', 'Menjadikan puisi sebagai pengganti hukum Al-Qur\'an di pengadilan Al-Qada', 'Melarang rakyat biasa mempelajari ilmu nahwu dan sastra Arab', 'Menggantikan seluruh pasukan militer dengan kelompok penyair'], ans: 0 },
+      { id: 115, hots: true, page: 'Hal. 104', module: 'khalifah_ekspansi', q: '[Numerasi Perbandingan] Ekspansi pada masa Mu\'awiyah (661–680 M) dan Al-Walid bin Abd al-Malik (705–715 M) memperluas Islam hingga India dan Andalusia. Berapa rentang waktu antara awal jabatan Mu\'awiyah hingga akhir jabatan Al-Walid?', options: ['54 tahun', '44 tahun', '64 tahun', '35 tahun'], ans: 0 },
+      { id: 116, hots: true, page: 'Hal. 108', module: 'pemerintahan_hukum', q: '[Literasi Evaluasi] Terbukanya hubungan antarbangsa Arab Muslim dengan Mesir, Persia, dan Eropa pada masa Bani Umayyah mendorong kemajuan sosial-budaya. Sikap pelajar SMP masa kini yang paling tepat meneladani hal ini adalah ....', options: ['Terbuka berteman dan bertukar ilmu secara positif tanpa kehilangan jati diri Islami', 'Menolak mempelajari bahasa asing dan teknologi dari negara lain', 'Meniru seluruh budaya luar tanpa menyaring nilai baik dan buruknya', 'Hanya mau bekerja kelompok dengan teman yang berasal dari daerah sama'], ans: 0 },
+      { id: 117, hots: true, page: 'Hal. 109', module: 'ekonomi_keagamaan', q: '[Numerasi Ekonomi] Seorang petani wajib membayar pajak 2,5% dari hasil panen senilai 2.000 dinar. Jika 60% dari pajak tersebut dialokasikan untuk kesejahteraan sosial, berapa dinar dana sosial dari petani tersebut?', options: ['30 dinar', '50 dinar', '20 dinar', '40 dinar'], ans: 0 },
+      { id: 118, hots: true, page: 'Hal. 107', module: 'pemerintahan_hukum', q: '[Literasi Analisis] Seorang gubernur (Wali/Amir) di provinsi dibantu oleh Sahib al-Syurtah dan Sahib al-Kharaj. Jika terjadi pencurian kas daerah sekaligus gangguan keamanan kota, dua pejabat daerah yang langsung berkoordinasi adalah ....', options: ['Sahib al-Kharaj dan Sahib al-Syurtah', 'Al-Hajib dan Katib al-Rasa\'il', 'Al-Mazalim dan Diwan al-Jund', 'Jarir dan Al-Akhtal'], ans: 0 },
+      { id: 119, hots: true, page: 'Hal. 105', module: 'khalifah_ekspansi', q: '[Numerasi Analisis] Jika dalam 89 tahun kekuasaan Bani Umayyah di Damaskus dipimpin oleh 13 khalifah, berapakah rata-rata lama masa pemerintahan tiap khalifah (dibulatkan 1 angka di belakang koma)?', options: ['6,8 tahun', '9,8 tahun', '4,5 tahun', '11,2 tahun'], ans: 0 },
+      { id: 120, hots: true, page: 'Hal. 112', module: 'pendidikan_nilai', q: '[Literasi Reflektif] Pelajar kelas 7 mengikuti lomba kuis sejarah Damaskus secara jujur, membaca rangkuman saat salah, dan menghargai teman yang menang. Sikap tersebut mencerminkan perpaduan nilai Islami Bani Umayyah berupa ....', options: ['Semangat menuntut ilmu, kejujuran, dan persatuan', 'Ambisi kekuasaan mutlak dan persaingan tidak sehat', 'Eksklusivitas suku dan penolakan terhadap ilmu umum', 'Ketergantungan penuh pada bantuan luar tanpa berusaha'], ans: 0 }
+    ];
+
+    const STORAGE_KEY_MASTER = 'MARATON_DAMASKUS_PAI7_STATE_V3';
+    const STORAGE_KEY_ACTIVE_STUDENT = 'MARATON_DAMASKUS_ACTIVE_STUDENT_ID_V3';
+    const STORAGE_KEY_OFFLINE_BEST = 'MARATON_DAMASKUS_OFFLINE_BEST_V1';
+    const RACE_DURATION_SEC = 30 * 60;
+
+    let appState = {
+      roomToken: '',
+      isOfflinePractice: false,
+      raceStatus: 'WAITING',
+      raceStartTime: null,
+      elapsedBeforePause: 0,
+      remainingSeconds: RACE_DURATION_SEC,
+      conversionMode: 'target',
+      targetMaxDistance: 40,
+      cloudSyncUrl: '',
+      players: {}
+    };
+
+    let currentStudentId = null;
+    let selectedAnimalId = 'h01';
+    let currentAnimalFilter = 'all';
+    let currentScreenMode = 'student';
+    let teacherUnlocked = false;
+    let audioMuted = false;
+    let audioCtx = null;
+    let studyPenaltyInterval = null;
+    let studyRemainingSec = 0;
+    let antiCheatInterval = null;
+    let antiCheatSec = 0;
+    let broadcastChannel = null;
+    let animFrameId = null;
+    let cloudSyncTimer = null;
+    let mqttClient = null;
+    let mqttConnected = false;
+    let currentSubscribedTopic = null;
+    let lastLiveRenderTime = 0;
+    const CLIENT_INSTANCE_ID = 'cli_' + Math.random().toString(36).slice(2, 10);
+
+    function hashString(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function seededRandom(seed) {
+      let x = seed >>> 0;
+      return function() {
+        x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+        return (x >>> 0) / 4294967296;
+      };
+    }
+
+    function getShuffledQuestionOrder(playerKey) {
+      const arr = QUESTION_BANK.map((_, i) => i);
+      const rng = seededRandom(hashString(playerKey + '_QORDER'));
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function getShuffledOptionsForPlayer(playerId, qObj, qStepIndex) {
+      const indices = [0, 1, 2, 3];
+      const rng = seededRandom(hashString(`${playerId}_${qObj.id}_${qStepIndex}_OPT`));
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      return indices;
+    }
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(type) {
+      if (audioMuted) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        if (type === 'correct') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.16);
+        } else if (type === 'nos') {
+          [523, 659, 784, 1046].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+            gain.gain.setValueAtTime(0.15, now + idx * 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.2);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.05); osc.stop(now + idx * 0.05 + 0.2);
+          });
+        } else if (type === 'wrong') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(200, now);
+          osc.frequency.linearRampToValueAtTime(135, now + 0.18);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'start') {
+          [523, 659, 784, 1046].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.08, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.16);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.08); osc.stop(now + idx * 0.08 + 0.16);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function toggleAudioMute() {
+      audioMuted = !audioMuted;
+      const iconSpan = document.getElementById('soundIconSpan');
+      if (iconSpan) iconSpan.textContent = audioMuted ? '🔇' : '🔊';
+      showToast(audioMuted ? 'Suara dimatikan' : 'Suara aktif', 'info');
+    }
+
+    function requestFullscreenSafe() {
+      try {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function setupAntiCheatShield() {
+      document.addEventListener('contextmenu', (e) => {
+        if (isStudentActivelyPlaying()) e.preventDefault();
+      });
+      document.addEventListener('copy', (e) => {
+        if (isStudentActivelyPlaying()) {
+          e.preventDefault();
+          showToast('🚫 Dilarang menyalin soal!', 'error');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!isStudentActivelyPlaying()) return;
+        if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'u', 's', 'p'].includes(e.key.toLowerCase())) e.preventDefault();
+        if (e.key === 'F12') e.preventDefault();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && isStudentActivelyPlaying()) handleCheatViolation();
+      });
+      window.addEventListener('blur', () => {
+        if (isStudentActivelyPlaying()) handleCheatViolation();
+      });
+      window.addEventListener('resize', () => {
+        checkSplitScreenGuard();
+      });
+    }
+
+    let lastSplitViolationAt = 0;
+    function isSplitScreenOrFloating() {
+      const availW = window.screen && window.screen.availWidth ? window.screen.availWidth : window.innerWidth;
+      const availH = window.screen && window.screen.availHeight ? window.screen.availHeight : window.innerHeight;
+      if (!availW || !availH) return false;
+      const hRatio = window.innerHeight / availH;
+      const wRatio = window.innerWidth / availW;
+      return hRatio < 0.70 || wRatio < 0.70;
+    }
+
+    function checkSplitScreenGuard() {
+      const modal = document.getElementById('splitScreenBlockModal');
+      if (!modal) return false;
+      if (!isStudentActivelyPlaying()) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        return false;
+      }
+      if (isSplitScreenOrFloating()) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        const now = Date.now();
+        if (now - lastSplitViolationAt > 4000) {
+          lastSplitViolationAt = now;
+          handleCheatViolation('Terdeteksi menggunakan Layar Belah (Split Screen) atau Floating Window!');
+        }
+        return true;
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        return false;
+      }
+    }
+
+    function isStudentActivelyPlaying() {
+      if (appState.isOfflinePractice) return false;
+      const p = getCurrentStudent();
+      return !!(p && !p.isSimulated && appState.raceStatus === 'RUNNING' && currentScreenMode !== 'race' && !teacherUnlocked);
+    }
+
+    let lastRenderedQuestionKey = '';
+    let lastQuestionShownAt = 0;
+    let rapidTapStreak = 0;
+    let lastTapCoords = { x: null, y: null, sameCount: 0 };
+
+    function handleCheatViolation(reasonText) {
+      const p = getCurrentStudent();
+      if (!p) return;
+      p.cheatWarnings = (p.cheatWarnings || 0) + 1;
+      // Kurangi jarak 1m (minimal 0m), reset streak benar, dan jawaban soal aktif tidak dihitung
+      p.distance = Math.max(0, (p.distance || 0) - 1);
+      p.correctStreak = 0;
+      p.cheatBlockedCurrentQ = true;
+      p.updatedAt = Date.now();
+      saveStateToStorage(false);
+      publishRealtimePacket({ type: 'PLAYER_UPDATE', token: appState.roomToken, player: p });
+      refreshAllViews();
+
+      playSound('wrong');
+      const reasonEl = document.getElementById('cheatReasonText');
+      if (reasonEl) {
+        reasonEl.textContent = reasonText || 'Kamu terdeteksi keluar dari layar game (berpindah tab, membuka floating app, atau mengakses AI).';
+      }
+      document.getElementById('cheatCountDisplay').textContent = p.cheatWarnings;
+      const distAfterEl = document.getElementById('cheatDistanceAfter');
+      if (distAfterEl) distAfterEl.textContent = p.distance;
+      showToast('🚨 Kecurangan terdeteksi! Jarak -1m & jawaban tidak dihitung.', 'error');
+      const modal = document.getElementById('antiCheatLockModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+
+      const wrap = document.getElementById('antiCheatBtnWrapper');
+      if (wrap) {
+        const aligns = ['justify-start', 'justify-center', 'justify-end'];
+        wrap.className = 'flex ' + aligns[Math.floor(Math.random() * aligns.length)];
+      }
+
+      const btn = document.getElementById('btnUnlockAntiCheat');
+      antiCheatSec = 5;
+      btn.disabled = true;
+      btn.className = 'w-3/4 py-3 rounded-2xl font-game text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed';
+      btn.textContent = `🔒 Kunci Layar (${antiCheatSec}d)...`;
+
+      if (antiCheatInterval) clearInterval(antiCheatInterval);
+      antiCheatInterval = setInterval(() => {
+        antiCheatSec -= 1;
+        if (antiCheatSec > 0) {
+          btn.textContent = `🔒 Kunci Layar (${antiCheatSec}d)...`;
+        } else {
+          clearInterval(antiCheatInterval);
+          antiCheatInterval = null;
+          btn.disabled = false;
+          btn.className = 'w-3/4 py-3 rounded-2xl font-game text-sm font-bold btn-arcade-emerald text-slate-950 cursor-pointer';
+          btn.textContent = '✅ Kembali Fokus ke Game';
+        }
+      }, 1000);
+    }
+
+    function closeAntiCheatModal() {
+      if (antiCheatSec > 0) return;
+      document.getElementById('antiCheatLockModal').classList.add('hidden');
+      document.getElementById('antiCheatLockModal').classList.remove('flex');
+      requestFullscreenSafe();
+    }
+
+    function loadStateFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_MASTER);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = Object.assign(appState, parsed);
+          if (!appState.players) appState.players = {};
+        }
+        const savedStudentId = localStorage.getItem(STORAGE_KEY_ACTIVE_STUDENT);
+        if (savedStudentId && appState.players[savedStudentId]) currentStudentId = savedStudentId;
+      } catch (e) {}
+    }
+
+    function saveStateToStorage(broadcast = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY_MASTER, JSON.stringify(appState));
+        if (currentStudentId) localStorage.setItem(STORAGE_KEY_ACTIVE_STUDENT, currentStudentId);
+      } catch (e) {}
+
+      if (broadcast && broadcastChannel) {
+        try { broadcastChannel.postMessage({ type: 'SYNC_STATE', state: appState }); } catch (e) {}
+      }
+
+      if (broadcast && mqttConnected && !appState.isOfflinePractice) {
+        const me = getCurrentStudent();
+        if (me) publishRealtimePacket({ type: 'PLAYER_UPDATE', token: appState.roomToken, player: me });
+        if (teacherUnlocked) {
+          publishRealtimePacket({
+            type: 'RACE_COMMAND',
+            token: appState.roomToken,
+            raceState: {
+              roomToken: appState.roomToken,
+              raceStatus: appState.raceStatus,
+              raceStartTime: appState.raceStartTime,
+              elapsedBeforePause: appState.elapsedBeforePause,
+              conversionMode: appState.conversionMode,
+              targetMaxDistance: appState.targetMaxDistance
+            }
+          });
+        }
+      }
+    }
+
+    function getRoomMqttTopic(token) {
+      const clean = String(token !== undefined ? token : (appState.roomToken || '')).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      return clean ? ('maraton_pai7_damaskus_2026/' + clean) : null;
+    }
+
+    function updateNetBadge(statusText, isOk) {
+      const b = document.getElementById('badgeCloudNet');
+      if (b) {
+        b.textContent = statusText;
+        b.className = isOk ? 'text-[10px] font-extrabold text-emerald-400' : 'text-[10px] font-bold text-amber-400';
+      }
+      const ind = document.getElementById('syncModeIndicator');
+      if (ind) ind.textContent = isOk ? '🌐 Live Cloud' : '📡 Mode Lokal';
+    }
+
+    function initRealtimeCrossDeviceBroker() {
+      if (typeof mqtt === 'undefined') {
+        updateNetBadge('📡 Lokal', false);
+        return;
+      }
+      const brokers = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt',
+        'wss://test.mosquitto.org:8081/mqtt'
+      ];
+      let brokerIdx = 0;
+
+      function connectNext() {
+        const url = brokers[brokerIdx % brokers.length];
+        try {
+          if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
+          mqttClient = mqtt.connect(url, {
+            clientId: 'mpai7_' + Math.random().toString(16).slice(2, 10),
+            clean: true,
+            connectTimeout: 5000,
+            reconnectPeriod: 3000
+          });
+
+          mqttClient.on('connect', () => {
+            mqttConnected = true;
+            updateNetBadge('🌐 Online', true);
+            subscribeToActiveRoomTopic();
+            if (appState.roomToken) publishRealtimePacket({ type: 'REQ_SYNC', token: appState.roomToken });
+            const me = getCurrentStudent();
+            if (me) publishRealtimePacket({ type: 'PLAYER_UPDATE', token: appState.roomToken, player: me });
+          });
+
+          mqttClient.on('message', (topic, messageBuffer) => {
+            try {
+              const msg = JSON.parse(messageBuffer.toString());
+              if (!msg || msg.sender === CLIENT_INSTANCE_ID) return;
+              if (!appState.roomToken || (msg.token || '').toUpperCase() !== appState.roomToken.toUpperCase()) return;
+
+              if (msg.type === 'FULL_STATE' && msg.state) {
+                mergeIncomingState(msg.state);
+              } else if (msg.type === 'RACE_COMMAND' && msg.raceState) {
+                mergeIncomingState({ ...msg.raceState, players: appState.players });
+              } else if (msg.type === 'PLAYER_UPDATE' && msg.player) {
+                const incP = msg.player;
+                const locP = appState.players[incP.id];
+                if (!locP || (incP.updatedAt || 0) >= (locP.updatedAt || 0)) {
+                  appState.players[incP.id] = incP;
+                  if (currentScreenMode !== 'student') renderLiveLeaderboardAndTrack(false);
+                  if (teacherUnlocked) renderTeacherGradeTable();
+                }
+              } else if (msg.type === 'CLEAR_PLAYERS') {
+                appState.players = {};
+                saveStateToStorage(false);
+                refreshAllViews();
+              } else if (msg.type === 'REQ_SYNC') {
+                const me = getCurrentStudent();
+                if (teacherUnlocked) {
+                  publishRealtimePacket({
+                    type: 'FULL_STATE',
+                    token: appState.roomToken,
+                    state: {
+                      roomToken: appState.roomToken,
+                      raceStatus: appState.raceStatus,
+                      raceStartTime: appState.raceStartTime,
+                      elapsedBeforePause: appState.elapsedBeforePause,
+                      conversionMode: appState.conversionMode,
+                      targetMaxDistance: appState.targetMaxDistance,
+                      players: appState.players
+                    }
+                  });
+                } else if (me) {
+                  publishRealtimePacket({ type: 'PLAYER_UPDATE', token: appState.roomToken, player: me });
+                }
+              }
+            } catch (e) {}
+          });
+
+          mqttClient.on('error', () => {
+            if (!mqttConnected) {
+              brokerIdx++;
+              if (brokerIdx < brokers.length * 2) setTimeout(connectNext, 1500);
+            }
+          });
+
+          mqttClient.on('close', () => {
+            mqttConnected = false;
+            updateNetBadge('📡 Reconnect...', false);
+          });
+        } catch (e) {
+          updateNetBadge('📡 Lokal', false);
+        }
+      }
+      connectNext();
+    }
+
+    function subscribeToActiveRoomTopic() {
+      if (!mqttClient || !mqttConnected) return;
+      const newTopic = getRoomMqttTopic(appState.roomToken);
+      if (!newTopic) {
+        if (currentSubscribedTopic) {
+          try { mqttClient.unsubscribe(currentSubscribedTopic); } catch (e) {}
+          currentSubscribedTopic = null;
+        }
+        return;
+      }
+      if (currentSubscribedTopic && currentSubscribedTopic !== newTopic) {
+        try { mqttClient.unsubscribe(currentSubscribedTopic); } catch (e) {}
+      }
+      currentSubscribedTopic = newTopic;
+      try { mqttClient.subscribe(newTopic, { qos: 0 }); } catch (e) {}
+    }
+
+    function publishRealtimePacket(packet) {
+      if (appState.isOfflinePractice) return;
+      if (!mqttClient || !mqttConnected) return;
+      try {
+        const topic = getRoomMqttTopic(packet.token || appState.roomToken);
+        if (!topic) return;
+        const data = JSON.stringify({ ...packet, sender: CLIENT_INSTANCE_ID, ts: Date.now() });
+        mqttClient.publish(topic, data, { qos: 0, retain: packet.type === 'RACE_COMMAND' });
+      } catch (e) {}
+    }
+
+    function forceResyncNow() {
+      subscribeToActiveRoomTopic();
+      const me = getCurrentStudent();
+      if (me) {
+        me.updatedAt = Date.now();
+        publishRealtimePacket({ type: 'PLAYER_UPDATE', token: appState.roomToken, player: me });
+        pushCloudState(me);
+      }
+      publishRealtimePacket({ type: 'REQ_SYNC', token: appState.roomToken });
+      if (appState.cloudSyncUrl) pollCloudState();
+      saveStateToStorage(true);
+      refreshAllViews();
+      showToast('🔄 Sinyal disegarkan!', 'info');
+    }
+
+    function setupLiveSyncChannels() {
+      try {
+        if ('BroadcastChannel' in window) {
+          broadcastChannel = new BroadcastChannel('maraton_damaskus_pai7_channel_v3');
+          broadcastChannel.onmessage = (ev) => {
+            if (ev.data && ev.data.type === 'SYNC_STATE' && ev.data.state) mergeIncomingState(ev.data.state);
+          };
+        }
+      } catch (e) {}
+
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === STORAGE_KEY_MASTER && ev.newValue) {
+          try { mergeIncomingState(JSON.parse(ev.newValue)); } catch (e) {}
+        }
+      });
+
+      initRealtimeCrossDeviceBroker();
+
+      cloudSyncTimer = setInterval(() => {
+        if (appState.cloudSyncUrl) pollCloudState();
+        if (mqttConnected) {
+          const me = getCurrentStudent();
+          if (me && appState.raceStatus === 'WAITING') {
+            publishRealtimePacket({ type: 'PLAYER_UPDATE', token: appState.roomToken, player: me });
+          }
+          if (teacherUnlocked && appState.raceStatus === 'RUNNING') {
+            publishRealtimePacket({
+              type: 'RACE_COMMAND',
+              token: appState.roomToken,
+              raceState: {
+                roomToken: appState.roomToken,
+                raceStatus: appState.raceStatus,
+                raceStartTime: appState.raceStartTime,
+                elapsedBeforePause: appState.elapsedBeforePause,
+                conversionMode: appState.conversionMode,
+                targetMaxDistance: appState.targetMaxDistance
+              }
+            });
+          }
+        }
+      }, 5000);
+    }
+
+    function mergeIncomingState(incoming) {
+      const prevStatus = appState.raceStatus;
+      appState.roomToken = incoming.roomToken || appState.roomToken;
+      appState.raceStatus = incoming.raceStatus || appState.raceStatus;
+      appState.raceStartTime = incoming.raceStartTime;
+      appState.elapsedBeforePause = incoming.elapsedBeforePause || 0;
+      appState.conversionMode = incoming.conversionMode || appState.conversionMode;
+      appState.targetMaxDistance = incoming.targetMaxDistance || appState.targetMaxDistance;
+
+      if (incoming.players) {
+        Object.keys(incoming.players).forEach((pid) => {
+          const incP = incoming.players[pid];
+          const locP = appState.players[pid];
+          if (!locP || (incP.updatedAt || 0) >= (locP.updatedAt || 0)) {
+            appState.players[pid] = incP;
+          }
+        });
+      }
+
+      if (prevStatus !== 'RUNNING' && appState.raceStatus === 'RUNNING') {
+        playSound('start');
+        showToast('🏁 BALAPAN DIMULAI!', 'success');
+      }
+      refreshAllViews();
+    }
+
+    async function pushCloudState(playerObj = null, clearAll = false) {
+      if (!appState.cloudSyncUrl) return;
+      try {
+        await fetch(appState.cloudSyncUrl, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            token: appState.roomToken,
+            raceState: {
+              roomToken: appState.roomToken,
+              raceStatus: appState.raceStatus,
+              raceStartTime: appState.raceStartTime,
+              elapsedBeforePause: appState.elapsedBeforePause,
+              conversionMode: appState.conversionMode,
+              targetMaxDistance: appState.targetMaxDistance
+            },
+            player: playerObj,
+            clearAll: clearAll
+          })
+        });
+      } catch (e) {}
+    }
+
+    async function pollCloudState() {
+      if (!appState.cloudSyncUrl) return;
+      try {
+        const url = appState.cloudSyncUrl + (appState.cloudSyncUrl.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(appState.roomToken);
+        const res = await fetch(url, { method: 'GET', mode: 'cors' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data) {
+          mergeIncomingState({
+            ...appState,
+            ...(data.raceState || {}),
+            players: { ...appState.players, ...(data.players || {}) }
+          });
+        }
+      } catch (e) {}
+    }
+
+    function filterAnimalGrid(type) {
+      currentAnimalFilter = type;
+      const btnAll = document.getElementById('filterAnimalAll');
+      const btnLand = document.getElementById('filterAnimalLand');
+      const btnAir = document.getElementById('filterAnimalAir');
+
+      [btnAll, btnLand, btnAir].forEach((b) => {
+        b.className = 'px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-800 text-slate-300';
+      });
+      if (type === 'all') btnAll.className = 'px-2 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-500 text-slate-950';
+      if (type === 'darat') btnLand.className = 'px-2 py-1 rounded-lg text-[10px] font-extrabold bg-amber-400 text-slate-950';
+      if (type === 'udara') btnAir.className = 'px-2 py-1 rounded-lg text-[10px] font-extrabold bg-sky-400 text-slate-950';
+      renderAnimalSelectionGrid();
+    }
+
+    function renderAnimalSelectionGrid() {
+      const grid = document.getElementById('animalSelectionGrid');
+      const filtered = ANIMALS_40.filter((a) => currentAnimalFilter === 'all' || a.habitat === currentAnimalFilter);
+
+      grid.innerHTML = filtered.map((animal) => {
+        const isSelected = animal.id === selectedAnimalId;
+        return `
+          <button type="button" onclick="selectAnimalCharacter('${animal.id}')"
+            class="flex flex-col items-center justify-center p-1.5 rounded-xl border-2 transition-transform ${
+              isSelected ? 'bg-emerald-500/25 border-emerald-400 scale-105' : 'bg-slate-900 border-slate-800 hover:border-slate-600'
+            }">
+            <span class="text-2xl">${animal.emoji}</span>
+            <span class="text-[9px] font-extrabold text-white truncate w-full text-center">${animal.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      const chosen = ANIMALS_40.find((a) => a.id === selectedAnimalId) || ANIMALS_40[0];
+      document.getElementById('previewAnimalEmoji').textContent = chosen.emoji;
+      document.getElementById('previewAnimalName').textContent = `${chosen.name} (${chosen.habitat === 'darat' ? 'Darat' : 'Udara'})`;
+    }
+
+    function selectAnimalCharacter(animalId) {
+      selectedAnimalId = animalId;
+      playSound('correct');
+      renderAnimalSelectionGrid();
+    }
+
+    function buildStudentKeyByExactName(token, exactName) {
+      const cleanToken = String(token || '').trim().toUpperCase();
+      const cleanName = String(exactName || '').trim().replace(/\s+/g, ' ');
+      return `${cleanToken}__${cleanName}`;
+    }
+
+    function findExistingPlayerByExactName(token, exactName) {
+      const directKey = buildStudentKeyByExactName(token, exactName);
+      if (appState.players[directKey]) return appState.players[directKey];
+      const targetName = String(exactName || '').trim().replace(/\s+/g, ' ');
+      const targetToken = String(token || '').trim().toUpperCase();
+      return Object.values(appState.players).find(
+        (p) => (p.token || '').toUpperCase() === targetToken && (p.name || '').trim().replace(/\s+/g, ' ') === targetName
+      ) || null;
+    }
+
+    function checkSavedSessionPrompt() {
+      const nameVal = document.getElementById('inputStudentName').value.trim();
+      const tokenVal = document.getElementById('inputStudentToken').value.trim().toUpperCase();
+
+      if (nameVal && tokenVal) {
+        const existing = findExistingPlayerByExactName(tokenVal, nameVal);
+        if (existing) {
+          document.getElementById('inputStudentAbsen').value = existing.absen;
+          document.getElementById('inputStudentClass').value = existing.kelas;
+          selectedAnimalId = existing.animalId;
+          renderAnimalSelectionGrid();
+          showToast(`Sesi "${existing.name}" (${existing.distance}m) ditemukan!`, 'success');
+          return;
+        }
+      }
+      if (currentStudentId && appState.players[currentStudentId]) {
+        const p = appState.players[currentStudentId];
+        document.getElementById('inputStudentName').value = p.name;
+        document.getElementById('inputStudentAbsen').value = p.absen;
+        document.getElementById('inputStudentClass').value = p.kelas;
+        document.getElementById('inputStudentToken').value = p.token;
+        selectedAnimalId = p.animalId;
+        renderAnimalSelectionGrid();
+        showToast(`Sesi "${p.name}" (${p.distance}m) dimuat!`, 'success');
+      } else {
+        showToast('Ketik Nama Persis Anda saat mendaftar lalu tekan Masuk Lintasan.', 'info');
+      }
+    }
+
+    function registerOrResumeStudent() {
+      initAudio();
+      const name = document.getElementById('inputStudentName').value.trim().replace(/\s+/g, ' ');
+      const absen = parseInt(document.getElementById('inputStudentAbsen').value.trim(), 10) || 1;
+      const kelas = document.getElementById('inputStudentClass').value;
+      const inputToken = document.getElementById('inputStudentToken').value.trim().toUpperCase();
+
+      if (!name) { showToast('Isi Nama kamu dulu!', 'error'); return; }
+      if (!inputToken) { showToast('Masukkan Token Guru!', 'error'); return; }
+
+      if (inputToken !== appState.roomToken.toUpperCase()) {
+        appState.roomToken = inputToken;
+        subscribeToActiveRoomTopic();
+      }
+
+      const existingPlayer = findExistingPlayerByExactName(inputToken, name);
+      if (existingPlayer) {
+        existingPlayer.animalId = selectedAnimalId || existingPlayer.animalId;
+        existingPlayer.updatedAt = Date.now();
+        currentStudentId = existingPlayer.id;
+        saveStateToStorage(true);
+        pushCloudState(existingPlayer);
+        showToast(`Lanjut lari, ${existingPlayer.name}! Jarak ${existingPlayer.distance}m pulih!`, 'success');
+      } else {
+        const pid = buildStudentKeyByExactName(inputToken, name);
+        const newPlayer = {
+          id: pid,
+          name: name,
+          absen: absen,
+          kelas: kelas,
+          token: inputToken,
+          animalId: selectedAnimalId,
+          distance: 0,
+          correctCount: 0,
+          answeredCount: 0,
+          correctStreak: 0,
+          wrongStreak: 0,
+          nosCount: 0,
+          nosActiveUntil: 0,
+          inStudyPenaltyUntil: 0,
+          cheatWarnings: 0,
+          currentQIndex: 0,
+          questionOrder: getShuffledQuestionOrder(pid),
+          answeredHistory: {},
+          isSimulated: false,
+          updatedAt: Date.now()
+        };
+
+        appState.players[pid] = newPlayer;
+        currentStudentId = pid;
+        saveStateToStorage(true);
+        pushCloudState(newPlayer);
+        playSound('correct');
+        showToast(`Selamat bergabung, ${name}!`, 'success');
+      }
+      refreshAllViews();
+    }
+
+    function logoutStudentSession() {
+      const wasOffline = !!appState.isOfflinePractice;
+      currentStudentId = null;
+      try { localStorage.removeItem(STORAGE_KEY_ACTIVE_STUDENT); } catch (e) {}
+      if (wasOffline) {
+        appState.isOfflinePractice = false;
+        appState.roomToken = '';
+        appState.raceStatus = 'WAITING';
+        appState.raceStartTime = null;
+        appState.elapsedBeforePause = 0;
+        appState.remainingSeconds = RACE_DURATION_SEC;
+        appState.players = {};
+        saveStateToStorage(false);
+      }
+      switchScreenMode('student');
+      refreshOfflineBestBadge();
+      refreshAllViews();
+      showToast(wasOffline ? 'Keluar dari Latihan Mandiri.' : 'Anda keluar dari sesi. Silakan masukkan Token yang benar.', 'info');
+    }
+
+    function getCurrentStudent() {
+      if (!currentStudentId) return null;
+      return appState.players[currentStudentId] || null;
+    }
+
+    function renderStudentView() {
+      const regCard = document.getElementById('studentRegistrationCard');
+      const waitCard = document.getElementById('studentWaitingCard');
+      const quizCard = document.getElementById('studentQuizCard');
+      const finCard = document.getElementById('studentFinishedCard');
+
+      document.getElementById('studentHintToken').textContent = appState.roomToken || '-';
+
+      const player = getCurrentStudent();
+      if (!player) {
+        regCard.classList.remove('hidden');
+        waitCard.classList.add('hidden');
+        quizCard.classList.add('hidden'); quizCard.classList.remove('flex');
+        finCard.classList.add('hidden');
+        return;
+      }
+
+      if (appState.raceStatus === 'FINISHED') {
+        regCard.classList.add('hidden');
+        waitCard.classList.add('hidden');
+        quizCard.classList.add('hidden'); quizCard.classList.remove('flex');
+        finCard.classList.remove('hidden');
+        renderFinalPodiumView(player);
+        return;
+      }
+
+      if (appState.raceStatus === 'WAITING') {
+        regCard.classList.add('hidden');
+        waitCard.classList.remove('hidden');
+        quizCard.classList.add('hidden'); quizCard.classList.remove('flex');
+        finCard.classList.add('hidden');
+
+        const animal = ANIMALS_40.find((a) => a.id === player.animalId) || ANIMALS_40[0];
+        document.getElementById('waitingAnimalIcon').textContent = animal.emoji;
+        document.getElementById('waitingStudentTitle').textContent = `${player.name} (${player.kelas} • #${player.absen})`;
+        document.getElementById('waitingTokenText').textContent = player.token;
+        return;
+      }
+
+      regCard.classList.add('hidden');
+      waitCard.classList.add('hidden');
+      finCard.classList.add('hidden');
+      quizCard.classList.remove('hidden');
+      quizCard.classList.add('flex');
+      const btnFinOff = document.getElementById('btnFinishOfflinePractice');
+      if (btnFinOff) {
+        if (appState.isOfflinePractice) btnFinOff.classList.remove('hidden');
+        else btnFinOff.classList.add('hidden');
+      }
+
+      const animal = ANIMALS_40.find((a) => a.id === player.animalId) || ANIMALS_40[0];
+      document.getElementById('hudAnimalBadge').textContent = animal.emoji;
+      document.getElementById('hudStudentName').textContent = player.name;
+      document.getElementById('hudStudentClass').textContent = `${player.kelas} • #${player.absen}`;
+      document.getElementById('hudAnimalLabel').textContent = animal.name;
+      document.getElementById('hudDistanceVal').textContent = player.distance;
+      document.getElementById('hudConvertedScore').textContent = calculateConvertedScore(player);
+
+      document.getElementById('hudAnsweredCount').textContent = player.answeredCount;
+      document.getElementById('hudCorrectCount').textContent = player.correctCount;
+      document.getElementById('hudTotalNosCount').textContent = `${player.nosCount}x`;
+
+      const streakMod = player.correctStreak % 5;
+      document.getElementById('hudNosCounter').textContent = `${streakMod}/5`;
+      const nosPips = document.getElementById('hudNosPips').children;
+      for (let i = 0; i < 5; i++) {
+        nosPips[i].className = i < streakMod ? 'rounded-full bg-cyan-400' : 'rounded-full bg-slate-800';
+      }
+
+      document.getElementById('hudWrongCounter').textContent = `${player.wrongStreak}/3`;
+      const wrongPips = document.getElementById('hudWrongPips').children;
+      for (let i = 0; i < 3; i++) {
+        wrongPips[i].className = i < player.wrongStreak ? 'rounded-full bg-rose-500' : 'rounded-full bg-slate-800';
+      }
+
+      const cheatBanner = document.getElementById('studentCheatWarningBanner');
+      if (cheatBanner) {
+        if ((player.cheatWarnings || 0) > 0) {
+          document.getElementById('bannerCheatCount').textContent = player.cheatWarnings;
+          cheatBanner.classList.remove('hidden');
+        } else {
+          cheatBanner.classList.add('hidden');
+        }
+      }
+
+      const nosBanner = document.getElementById('nosActiveBanner');
+      if (player.nosActiveUntil && Date.now() < player.nosActiveUntil) {
+        nosBanner.classList.remove('hidden'); nosBanner.classList.add('flex');
+      } else {
+        nosBanner.classList.add('hidden'); nosBanner.classList.remove('flex');
+      }
+
+      renderCurrentQuestionForPlayer(player);
+    }
+
+    function renderCurrentQuestionForPlayer(player) {
+      const qKey = `${player.id}:${player.currentQIndex}`;
+      if (lastRenderedQuestionKey !== qKey) {
+        lastRenderedQuestionKey = qKey;
+        lastQuestionShownAt = Date.now();
+      }
+      const qOrder = player.questionOrder && player.questionOrder.length > 0 ? player.questionOrder : getShuffledQuestionOrder(player.id);
+      const optionsBox = document.getElementById('optionsContainer');
+
+      if (player.currentQIndex >= qOrder.length) {
+        document.getElementById('questionNumberBadge').textContent = `SELESAI ${qOrder.length}/${qOrder.length}`;
+        document.getElementById('questionPageBadge').textContent = '🏁 Tuntas';
+        document.getElementById('questionTextDisplay').textContent = `Hebat, ${player.name}! Kamu sudah menyelesaikan seluruh ${qOrder.length} soal Bab 5 Damaskus.`;
+        const acc = player.answeredCount > 0 ? Math.round((player.correctCount / player.answeredCount) * 100) : 0;
+        optionsBox.innerHTML = `
+          <div class="col-span-1 sm:col-span-2 bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-4 text-center space-y-2">
+            <div class="text-3xl">🏁🎉</div>
+            <div class="text-xs sm:text-sm font-extrabold text-emerald-300">
+              Skor sementara: <span class="text-white">${player.distance}m</span> • Akurasi: <span class="text-amber-300">${acc}%</span> (${player.correctCount}/${player.answeredCount})
+            </div>
+            <p class="text-[11px] text-slate-300">
+              Silakan pantau <strong>Live Arena</strong> sambil menunggu guru mengakhiri waktu perlombaan untuk melihat Podium Juara!
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const qBankIdx = qOrder[player.currentQIndex];
+      const qObj = QUESTION_BANK[qBankIdx];
+
+      document.getElementById('questionNumberBadge').textContent = `SOAL #${player.currentQIndex + 1}/${qOrder.length}`;
+      const pageBadgeEl = document.getElementById('questionPageBadge');
+      if (qObj.hots) {
+        pageBadgeEl.textContent = `🧠 HOTS TKA • ${qObj.page}`;
+        pageBadgeEl.className = 'px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/40 text-amber-300 text-[10px] font-black';
+      } else {
+        pageBadgeEl.textContent = `📖 ${qObj.page}`;
+        pageBadgeEl.className = 'px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 text-[10px] font-bold';
+      }
+      document.getElementById('questionTextDisplay').textContent = qObj.q;
+
+      const optOrder = getShuffledOptionsForPlayer(player.id, qObj, player.currentQIndex);
+      const isRaceRunning = appState.raceStatus === 'RUNNING';
+      const letters = ['A', 'B', 'C', 'D'];
+      const btnStyles = ['btn-option-a', 'btn-option-b', 'btn-option-c', 'btn-option-d'];
+
+      optionsBox.innerHTML = optOrder.map((origIdx, displayIdx) => `
+        <button type="button"
+          ${!isRaceRunning ? 'disabled' : ''}
+          onclick="submitStudentAnswer(${origIdx}, event)"
+          class="btn-option-card ${btnStyles[displayIdx]} w-full text-left p-3 sm:p-3.5 rounded-2xl text-white flex items-center gap-2.5 ${
+            !isRaceRunning ? 'opacity-50 cursor-not-allowed' : ''
+          }">
+          <span class="w-7 h-7 rounded-lg bg-black/25 flex items-center justify-center font-game text-sm font-bold shrink-0">
+            ${letters[displayIdx]}
+          </span>
+          <span class="text-xs sm:text-sm font-extrabold leading-snug">${qObj.options[origIdx]}</span>
+        </button>
+      `).join('');
+    }
+
+    function submitStudentAnswer(selectedOrigIdx, evt) {
+      if (appState.raceStatus !== 'RUNNING') return;
+      const player = getCurrentStudent();
+      if (!player) return;
+      if (player.inStudyPenaltyUntil && Date.now() < player.inStudyPenaltyUntil) return;
+
+      // Anti-Layar Belah: Blokir jika sedang mode split-screen / floating window
+      if (checkSplitScreenGuard()) return;
+
+      // Anti-Auto-Clicker 1: Blokir event klik buatan skrip / non-manusia
+      if (evt && evt.isTrusted === false) {
+        handleCheatViolation('Terdeteksi klik otomatis / skrip bot (Auto-Clicker)!');
+        return;
+      }
+
+      // Anti-Auto-Clicker 2: Jeda baca minimal 2,5 detik per soal
+      const elapsedReadMs = Date.now() - (lastQuestionShownAt || 0);
+      if (elapsedReadMs < 2500) {
+        rapidTapStreak += 1;
+        const fbWait = document.getElementById('answerFeedbackBox');
+        if (fbWait) {
+          fbWait.classList.remove('hidden');
+          fbWait.className = 'mt-2.5 px-3 py-1.5 rounded-xl border bg-amber-500/20 border-amber-400 text-amber-200 text-xs font-extrabold text-center';
+          fbWait.textContent = '⏳ Baca soal dengan teliti dulu (minimal 2,5 detik) sebelum menjawab!';
+        }
+        if (rapidTapStreak >= 4) {
+          rapidTapStreak = 0;
+          handleCheatViolation('Terdeteksi spam klik terlalu cepat / Auto-Clicker!');
+        }
+        return;
+      }
+      rapidTapStreak = 0;
+
+      // Anti-Auto-Clicker 3: Deteksi klik di titik piksel yang sama persis berulang kali
+      if (evt && typeof evt.clientX === 'number' && evt.clientX > 0) {
+        if (lastTapCoords.x !== null && Math.abs(evt.clientX - lastTapCoords.x) <= 2 && Math.abs(evt.clientY - lastTapCoords.y) <= 2) {
+          lastTapCoords.sameCount += 1;
+          if (lastTapCoords.sameCount >= 4) {
+            lastTapCoords.sameCount = 0;
+            handleCheatViolation('Terdeteksi Auto-Clicker (klik di titik layar yang sama berulang kali)!');
+            return;
+          }
+        } else {
+          lastTapCoords.sameCount = 0;
+        }
+        lastTapCoords.x = evt.clientX;
+        lastTapCoords.y = evt.clientY;
+      }
+
+      const qOrder = player.questionOrder && player.questionOrder.length > 0 ? player.questionOrder : getShuffledQuestionOrder(player.id);
+      if (player.currentQIndex >= qOrder.length) return;
+      const qBankIdx = qOrder[player.currentQIndex];
+      const qObj = QUESTION_BANK[qBankIdx];
+
+      if (player.cheatBlockedCurrentQ) {
+        player.cheatBlockedCurrentQ = false;
+        player.currentQIndex += 1;
+        player.updatedAt = Date.now();
+        const fb = document.getElementById('answerFeedbackBox');
+        fb.classList.remove('hidden');
+        fb.className = 'mt-2.5 px-3 py-1.5 rounded-xl border bg-rose-500/20 border-rose-500 text-rose-200 text-xs font-extrabold text-center';
+        fb.innerHTML = '🚫 Jawaban soal ini <strong>TIDAK DIHITUNG</strong> karena pelanggaran fokus sebelumnya!';
+        saveStateToStorage(true);
+        pushCloudState(player);
+        refreshAllViews();
+        return;
+      }
+
+      const isCorrect = selectedOrigIdx === qObj.ans;
+      player.answeredCount += 1;
+      player.answeredHistory[player.currentQIndex] = { qId: qObj.id, correct: isCorrect };
+
+      const feedbackBox = document.getElementById('answerFeedbackBox');
+      feedbackBox.classList.remove('hidden');
+
+      if (isCorrect) {
+        player.correctCount += 1;
+        player.distance += 1;
+        player.correctStreak += 1;
+        player.wrongStreak = 0;
+
+        if (player.correctStreak > 0 && player.correctStreak % 5 === 0) {
+          player.distance += 5;
+          player.nosCount += 1;
+          player.nosActiveUntil = Date.now() + 4500;
+          playSound('nos');
+          feedbackBox.className = 'mt-2.5 px-3 py-1.5 rounded-xl border bg-cyan-500/20 border-cyan-400 text-cyan-200 text-xs font-black text-center';
+          feedbackBox.innerHTML = `🚀🔥 5X STREAK! +1m & BONUS NOS +5m!`;
+        } else {
+          playSound('correct');
+          const rem = 5 - (player.correctStreak % 5);
+          feedbackBox.className = 'mt-2.5 px-3 py-1.5 rounded-xl border bg-emerald-500/20 border-emerald-400/50 text-emerald-300 text-xs font-extrabold text-center';
+          feedbackBox.innerHTML = `✅ BENAR! +1m (${rem} lagi untuk NOS 🚀)`;
+        }
+
+        player.currentQIndex += 1;
+        player.updatedAt = Date.now();
+        if (appState.isOfflinePractice) updateOfflineBestRecord(player);
+        saveStateToStorage(true);
+        pushCloudState(player);
+        refreshAllViews();
+      } else {
+        playSound('wrong');
+        player.correctStreak = 0;
+        player.wrongStreak += 1;
+        const curAcc = player.answeredCount >= 15 ? (player.correctCount / player.answeredCount) : 1;
+        if (curAcc < 0.35) {
+          player.distance = Math.max(0, (player.distance || 0) - 1);
+          feedbackBox.className = 'mt-2.5 px-3 py-1.5 rounded-xl border bg-rose-500/25 border-rose-500 text-rose-200 text-xs font-extrabold text-center';
+          feedbackBox.innerHTML = `⚠️ Salah & akurasi rendah (&lt;35%)! Jarak <strong>-1m</strong>. Jawaban: "${qObj.options[qObj.ans]}"`;
+        } else {
+          feedbackBox.className = 'mt-2.5 px-3 py-1.5 rounded-xl border bg-rose-500/20 border-rose-400/50 text-rose-300 text-xs font-extrabold text-center';
+          feedbackBox.innerHTML = `❌ Salah! Jawaban: "${qObj.options[qObj.ans]}"`;
+        }
+        player.currentQIndex += 1;
+
+        if (player.wrongStreak >= 3) {
+          player.inStudyPenaltyUntil = Date.now() + 9000;
+          player.updatedAt = Date.now();
+          saveStateToStorage(true);
+          pushCloudState(player);
+          refreshAllViews();
+          triggerStudyPenaltyModal(qObj.module);
+        } else {
+          player.updatedAt = Date.now();
+          saveStateToStorage(true);
+          pushCloudState(player);
+          refreshAllViews();
+        }
+      }
+    }
+
+    function renderFinalPodiumView(me) {
+      const sorted = getSortedPlayers('ALL');
+      const podiumBox = document.getElementById('podiumTopThreeContainer');
+      const myBanner = document.getElementById('myFinalRankBanner');
+      const listBox = document.getElementById('finalAllPlayersList');
+
+      const p1 = sorted[0], p2 = sorted[1], p3 = sorted[2];
+      function cardHtml(p, heightCls, medal, borderCls) {
+        if (!p) return `<div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-2 text-center ${heightCls} flex flex-col justify-center opacity-40"><span class="text-xl">${medal}</span><span class="text-[10px] text-slate-500">-</span></div>`;
+        const animal = ANIMALS_40.find((a) => a.id === p.animalId) || ANIMALS_40[0];
+        const score = calculateConvertedScore(p);
+        return `
+          <div class="bg-slate-950 border-2 ${borderCls} rounded-2xl p-2 text-center flex flex-col items-center justify-end ${heightCls} shadow-lg">
+            <div class="text-2xl sm:text-3xl mb-0.5">${medal}</div>
+            <div class="text-2xl sm:text-3xl runner-anim">${animal.emoji}</div>
+            <div class="font-game text-xs sm:text-sm font-bold text-white truncate w-full mt-1">${escapeHtml(p.name)}</div>
+            <div class="text-[10px] font-bold text-slate-400">${p.kelas}</div>
+            <div class="mt-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-game text-xs font-bold">${p.distance}m • ${score}</div>
+          </div>
+        `;
+      }
+
+      podiumBox.innerHTML =
+        cardHtml(p2, 'min-h-[135px]', '🥈', 'border-slate-300/60') +
+        cardHtml(p1, 'min-h-[162px]', '🥇', 'border-amber-400') +
+        cardHtml(p3, 'min-h-[122px]', '🥉', 'border-amber-700/80');
+
+      const myRank = sorted.findIndex((x) => x.id === me.id) + 1;
+      const myScore = calculateConvertedScore(me);
+      myBanner.innerHTML = `
+        <div class="text-xs font-bold text-emerald-300">Peringkat Kamu: <strong class="font-game text-lg text-white">#${myRank}</strong> dari ${sorted.length} peserta</div>
+        <div class="text-xs text-slate-300 mt-0.5">Jarak: <strong class="text-emerald-400">${me.distance}m</strong> • Nilai Akhir: <strong class="text-amber-300 text-sm">${myScore}</strong></div>
+      `;
+
+      listBox.innerHTML = sorted.map((p, idx) => {
+        const animal = ANIMALS_40.find((a) => a.id === p.animalId) || ANIMALS_40[0];
+        const score = calculateConvertedScore(p);
+        const isMe = p.id === me.id;
+        return `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl ${isMe ? 'bg-emerald-500/20 border border-emerald-400/50' : 'bg-slate-900'} text-xs">
+            <div class="flex items-center gap-2 truncate">
+              <span class="font-game font-bold text-amber-300 w-6">#${idx + 1}</span>
+              <span>${animal.emoji}</span>
+              <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+              <span class="text-[10px] text-slate-400">(${p.kelas})</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 font-game">
+              <span class="text-emerald-400">${p.distance}m</span>
+              <span class="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300">${score}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function triggerStudyPenaltyModal(moduleKey) {
+      const mod = STUDY_MODULES[moduleKey] || STUDY_MODULES.sejarah_pendirian;
+      document.getElementById('studyModalTopicBadge').textContent = `📖 PAI Kelas 7 Bab 5 (${mod.page})`;
+      document.getElementById('studyModalTitle').textContent = mod.title;
+      document.getElementById('studyModalContent').innerHTML = mod.html;
+
+      const modal = document.getElementById('studyPenaltyModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+
+      const btnResume = document.getElementById('btnResumeAfterStudy');
+      const countText = document.getElementById('studyCountdownText');
+      const progBar = document.getElementById('studyTimerProgressBar');
+
+      studyRemainingSec = 9;
+      countText.textContent = '9d';
+      progBar.style.width = '0%';
+      btnResume.disabled = true;
+      btnResume.className = 'w-full py-3 rounded-2xl font-game text-sm font-bold bg-slate-800 text-slate-500 cursor-not-allowed';
+      btnResume.textContent = '⏳ Baca Materi (9 Detik)...';
+
+      if (studyPenaltyInterval) clearInterval(studyPenaltyInterval);
+      studyPenaltyInterval = setInterval(() => {
+        studyRemainingSec -= 1;
+        progBar.style.width = `${Math.min(100, Math.round(((9 - studyRemainingSec) / 9) * 100))}%`;
+        if (studyRemainingSec > 0) {
+          countText.textContent = `${studyRemainingSec}d`;
+          btnResume.textContent = `⏳ Baca Materi (${studyRemainingSec} Detik)...`;
+        } else {
+          clearInterval(studyPenaltyInterval);
+          studyPenaltyInterval = null;
+          countText.textContent = '0d';
+          btnResume.disabled = false;
+          btnResume.className = 'w-full py-3 rounded-2xl font-game text-sm font-bold btn-arcade-emerald text-slate-950 cursor-pointer';
+          btnResume.textContent = '🚀 LANJUTKAN BALAPAN!';
+        }
+      }, 1000);
+    }
+
+    function closeStudyPenaltyModal() {
+      if (studyRemainingSec > 0) return;
+      document.getElementById('studyPenaltyModal').classList.add('hidden');
+      document.getElementById('studyPenaltyModal').classList.remove('flex');
+      const player = getCurrentStudent();
+      if (player) {
+        player.wrongStreak = 0;
+        player.inStudyPenaltyUntil = 0;
+        player.updatedAt = Date.now();
+        saveStateToStorage(true);
+        pushCloudState(player);
+        refreshAllViews();
+      }
+    }
+
+    function calculateConvertedScore(player) {
+      if (!player) return 1;
+      const allPlayers = Object.values(appState.players);
+      const maxDistInRoom = Math.max(1, ...allPlayers.map((p) => p.distance || 0));
+      const targetDist = Math.max(5, Number(appState.targetMaxDistance) || 40);
+      const accuracy = player.answeredCount > 0 ? (player.correctCount / player.answeredCount) : 0;
+
+      let rawScore = 1;
+      if (appState.conversionMode === 'relative') {
+        rawScore = Math.round((player.distance / maxDistInRoom) * 100);
+      } else if (appState.conversionMode === 'hybrid') {
+        rawScore = Math.round(Math.min(1, player.distance / targetDist) * 70 + accuracy * 30);
+      } else {
+        rawScore = Math.round((player.distance / targetDist) * 100);
+      }
+      return Math.max(1, Math.min(100, rawScore));
+    }
+
+    function updateConversionSettings() {
+      appState.conversionMode = document.getElementById('scoreConversionMode').value;
+      appState.targetMaxDistance = Math.max(5, parseInt(document.getElementById('targetMaxDistanceInput').value, 10) || 40);
+      document.getElementById('trackTargetMeterLabel').textContent = appState.targetMaxDistance;
+      saveStateToStorage(true);
+      pushCloudState();
+      refreshAllViews();
+      showToast('Konversi nilai diperbarui!', 'success');
+    }
+
+    function getSortedPlayers(classFilter = 'ALL') {
+      return Object.values(appState.players)
+        .filter((p) => {
+          if (p.token && p.token.toUpperCase() !== appState.roomToken.toUpperCase()) return false;
+          if (classFilter !== 'ALL' && p.kelas !== classFilter) return false;
+          return true;
+        })
+        .sort((a, b) => (b.distance !== a.distance ? b.distance - a.distance : b.correctCount !== a.correctCount ? b.correctCount - a.correctCount : a.absen - b.absen));
+    }
+
+    function renderTeacherGradeTable() {
+      const filterVal = document.getElementById('teacherTableClassFilter').value;
+      const players = getSortedPlayers(filterVal);
+      const tbody = document.getElementById('teacherGradesTableBody');
+
+      if (players.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="p-5 text-center text-slate-400">Belum ada peserta.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = players.map((p, idx) => {
+        const animal = ANIMALS_40.find((a) => a.id === p.animalId) || ANIMALS_40[0];
+        const score100 = calculateConvertedScore(p);
+        const cheats = p.cheatWarnings || 0;
+        return `
+          <tr class="hover:bg-slate-900/60">
+            <td class="p-2 font-mono font-bold text-slate-400">#${idx + 1}</td>
+            <td class="p-2 font-bold text-emerald-400">${p.kelas}</td>
+            <td class="p-2 font-mono">${p.absen}</td>
+            <td class="p-2 font-bold text-white">${escapeHtml(p.name)}</td>
+            <td class="p-2">${animal.emoji} ${animal.name}</td>
+            <td class="p-2 text-right font-mono">${p.correctCount}/${p.answeredCount}</td>
+            <td class="p-2 text-right font-mono text-cyan-400">${p.nosCount}x</td>
+            <td class="p-2 text-right font-mono ${cheats > 0 ? 'text-rose-400 font-bold' : 'text-slate-500'}">${cheats}x</td>
+            <td class="p-2 text-right font-mono font-bold text-emerald-400">${p.distance}m</td>
+            <td class="p-2 text-right font-mono font-black text-amber-300 text-sm">${score100}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function downloadGradesXLSX() {
+      const filterVal = document.getElementById('teacherTableClassFilter').value;
+      const players = getSortedPlayers(filterVal);
+      if (players.length === 0) { showToast('Belum ada nilai untuk diunduh!', 'error'); return; }
+
+      if (typeof XLSX === 'undefined') {
+        downloadGradesCSV();
+        return;
+      }
+
+      const rows = players.map((p, idx) => {
+        const animal = ANIMALS_40.find((a) => a.id === p.animalId) || ANIMALS_40[0];
+        return {
+          'Peringkat': idx + 1,
+          'Token': p.token,
+          'Kelas': p.kelas,
+          'No_Absen': p.absen,
+          'Nama_Siswa': p.name,
+          'Karakter_Hewan': animal.name,
+          'Jawaban_Benar': p.correctCount,
+          'Total_Dijawab': p.answeredCount,
+          'Bonus_NOS': p.nosCount,
+          'Pelanggaran_Fokus': p.cheatWarnings || 0,
+          'Jarak_Meter': p.distance,
+          'Nilai_1_100': calculateConvertedScore(p)
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
+      XLSX.writeFile(wb, `Nilai_Maraton_PAI7_${filterVal}_${appState.roomToken}.xlsx`);
+      showToast('File Excel (.xlsx) berhasil diunduh!', 'success');
+    }
+
+    function downloadGradesCSV() {
+      const filterVal = document.getElementById('teacherTableClassFilter').value;
+      const players = getSortedPlayers(filterVal);
+      if (players.length === 0) { showToast('Belum ada nilai untuk diunduh!', 'error'); return; }
+
+      const headers = ['Peringkat', 'Token', 'Kelas', 'No_Absen', 'Nama_Siswa', 'Karakter_Hewan', 'Jawaban_Benar', 'Total_Dijawab', 'Bonus_NOS', 'Pelanggaran_Fokus', 'Jarak_Meter', 'Nilai_1_100'];
+      const rows = players.map((p, idx) => {
+        const animal = ANIMALS_40.find((a) => a.id === p.animalId) || ANIMALS_40[0];
+        return [idx + 1, p.token, p.kelas, p.absen, `"${String(p.name).replace(/"/g, '""')}"`, `"${animal.name}"`, p.correctCount, p.answeredCount, p.nosCount, p.cheatWarnings || 0, p.distance, calculateConvertedScore(p)].join(',');
+      });
+
+      const blob = new Blob(['\uFEFF' + headers.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Nilai_Maraton_PAI7_${filterVal}_${appState.roomToken}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File CSV berhasil diunduh!', 'success');
+    }
+
+    function openTeacherModal() {
+      const modal = document.getElementById('teacherControlModal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      if (teacherUnlocked) {
+        document.getElementById('teacherPasswordGate').classList.add('hidden');
+        document.getElementById('teacherDashboardBody').classList.remove('hidden');
+        renderTeacherGradeTable();
+      } else {
+        document.getElementById('teacherPasswordGate').classList.remove('hidden');
+        document.getElementById('teacherDashboardBody').classList.add('hidden');
+        document.getElementById('inputTeacherPassword').value = '';
+        document.getElementById('teacherPassError').classList.add('hidden');
+      }
+    }
+
+    function closeTeacherModal() {
+      document.getElementById('teacherControlModal').classList.add('hidden');
+      document.getElementById('teacherControlModal').classList.remove('flex');
+    }
+
+    function verifyTeacherPassword() {
+      if (document.getElementById('inputTeacherPassword').value.trim() === '555') {
+        teacherUnlocked = true;
+        document.getElementById('teacherPasswordGate').classList.add('hidden');
+        document.getElementById('teacherDashboardBody').classList.remove('hidden');
+        document.getElementById('teacherTokenInput').value = appState.roomToken;
+        document.getElementById('scoreConversionMode').value = appState.conversionMode;
+        document.getElementById('targetMaxDistanceInput').value = appState.targetMaxDistance;
+        document.getElementById('cloudSyncUrlInput').value = appState.cloudSyncUrl || '';
+        renderTeacherGradeTable();
+        showToast('Panel Guru Terbuka!', 'success');
+      } else {
+        document.getElementById('teacherPassError').classList.remove('hidden');
+        playSound('wrong');
+      }
+    }
+
+    function updateRoomToken() {
+      const newToken = document.getElementById('teacherTokenInput').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (!newToken) { showToast('Masukkan token baru dulu!', 'error'); return; }
+      document.getElementById('teacherTokenInput').value = newToken;
+      appState.roomToken = newToken;
+      document.getElementById('inputStudentToken').value = newToken;
+      subscribeToActiveRoomTopic();
+      saveStateToStorage(true);
+      pushCloudState();
+      refreshAllViews();
+      showToast(`Token: ${newToken}`, 'success');
+    }
+
+    function teacherStartRace() {
+      if (!appState.roomToken) { showToast('Buat & simpan Token dulu sebelum memulai lomba!', 'error'); return; }
+      initAudio();
+      playSound('start');
+      appState.raceStatus = 'RUNNING';
+      appState.raceStartTime = Date.now();
+      saveStateToStorage(true);
+      pushCloudState();
+      refreshAllViews();
+      showToast('🏁 BALAPAN DIMULAI!', 'success');
+    }
+
+    function teacherPauseRace() {
+      if (appState.raceStatus === 'RUNNING') {
+        const elapsedNow = Math.floor((Date.now() - (appState.raceStartTime || Date.now())) / 1000);
+        appState.elapsedBeforePause = (appState.elapsedBeforePause || 0) + elapsedNow;
+        appState.raceStartTime = null;
+        appState.raceStatus = 'PAUSED';
+        saveStateToStorage(true);
+        pushCloudState();
+        refreshAllViews();
+      } else if (appState.raceStatus === 'PAUSED') {
+        appState.raceStartTime = Date.now();
+        appState.raceStatus = 'RUNNING';
+        saveStateToStorage(true);
+        pushCloudState();
+        refreshAllViews();
+      }
+    }
+
+    function teacherEndRace() {
+      appState.raceStatus = 'FINISHED';
+      appState.raceStartTime = null;
+      saveStateToStorage(true);
+      pushCloudState();
+      refreshAllViews();
+      showToast('🏆 Balapan Selesai! Podium tampil di layar siswa.', 'success');
+    }
+
+    function teacherResetTimerOnly() {
+      appState.elapsedBeforePause = 0;
+      appState.raceStartTime = appState.raceStatus === 'RUNNING' ? Date.now() : null;
+      appState.remainingSeconds = RACE_DURATION_SEC;
+      saveStateToStorage(true);
+      pushCloudState();
+      refreshAllViews();
+      showToast('⏱️ Timer direset 30:00!', 'success');
+    }
+
+    function saveCloudSyncUrl() {
+      appState.cloudSyncUrl = document.getElementById('cloudSyncUrlInput').value.trim();
+      saveStateToStorage(true);
+      pushCloudState();
+      showToast('URL Cloud disimpan!', 'success');
+    }
+
+    const SAMPLE_NAMES = [
+      'Aisyah', 'Bagas', 'Citra', 'Dimas', 'Eka', 'Fajar', 'Gita', 'Hafiz', 'Indah', 'Joko',
+      'Kartika', 'Lutfi', 'Rizky', 'Nadia', 'Umar', 'Putri', 'Qori', 'Rafi', 'Siti', 'Taufik',
+      'Ulfah', 'Vino', 'Wulan', 'Yusuf', 'Zakia', 'Arif', 'Bella', 'Candra', 'Dewi', 'Erlangga',
+      'Farhan', 'Galih', 'Hana', 'Irfan', 'Jihan', 'Kevin', 'Laila', 'Iqbal', 'Nisa', 'Oki'
+    ];
+    const CLASSES_LIST = ['7A', '7B', '7C', '7D', '7E', '7F', '7G', '7H'];
+
+    function addSimulatedStudents(count) {
+      const existingCount = Object.keys(appState.players).length;
+      for (let i = 0; i < count; i++) {
+        const idx = (existingCount + i) % 40;
+        const animal = ANIMALS_40[idx];
+        const kelas = CLASSES_LIST[idx % CLASSES_LIST.length];
+        const absen = (idx % 32) + 1;
+        const pid = buildStudentKeyByExactName(appState.roomToken, `${SAMPLE_NAMES[idx]} ${idx + 1}`);
+        appState.players[pid] = {
+          id: pid,
+          name: `${SAMPLE_NAMES[idx]} ${idx + 1}`,
+          absen: absen,
+          kelas: kelas,
+          token: appState.roomToken,
+          animalId: animal.id,
+          distance: Math.floor(Math.random() * 5),
+          correctCount: Math.floor(Math.random() * 5),
+          answeredCount: Math.floor(Math.random() * 6) + 1,
+          correctStreak: Math.floor(Math.random() * 4),
+          wrongStreak: 0,
+          nosCount: 0,
+          nosActiveUntil: 0,
+          inStudyPenaltyUntil: 0,
+          cheatWarnings: 0,
+          currentQIndex: 0,
+          questionOrder: getShuffledQuestionOrder(pid),
+          answeredHistory: {},
+          isSimulated: true,
+          updatedAt: Date.now()
+        };
+      }
+      saveStateToStorage(true);
+      refreshAllViews();
+      showToast(`🐾 ${count} Pelari simulasi ditambahkan!`, 'success');
+    }
+
+    function clearAllPlayersConfirm() {
+      appState.players = {};
+      currentStudentId = null;
+      try { localStorage.removeItem(STORAGE_KEY_ACTIVE_STUDENT); } catch (e) {}
+      publishRealtimePacket({ type: 'CLEAR_PLAYERS', token: appState.roomToken });
+      saveStateToStorage(true);
+      pushCloudState(null, true);
+      refreshAllViews();
+      showToast('Peserta direset.', 'info');
+    }
+
+    function startMasterClock() {
+      setInterval(() => {
+        if (appState.raceStatus === 'RUNNING') {
+          const now = Date.now();
+          const elapsedRun = appState.raceStartTime ? Math.floor((now - appState.raceStartTime) / 1000) : 0;
+          const totalElapsed = (appState.elapsedBeforePause || 0) + elapsedRun;
+          const rem = Math.max(0, RACE_DURATION_SEC - totalElapsed);
+          appState.remainingSeconds = rem;
+
+          if (rem <= 0) {
+            appState.raceStatus = 'FINISHED';
+            appState.raceStartTime = null;
+            saveStateToStorage(true);
+            refreshAllViews();
+          }
+
+          let simChanged = false;
+          Object.values(appState.players).forEach((p) => {
+            if (p.isSimulated && Math.random() < 0.16) {
+              if (p.inStudyPenaltyUntil && now < p.inStudyPenaltyUntil) return;
+              p.answeredCount += 1;
+              if (Math.random() < 0.74) {
+                p.correctCount += 1;
+                p.distance += 1;
+                p.correctStreak += 1;
+                p.wrongStreak = 0;
+                if (p.correctStreak % 5 === 0) {
+                  p.distance += 5;
+                  p.nosCount += 1;
+                  p.nosActiveUntil = now + 4500;
+                }
+              } else {
+                p.correctStreak = 0;
+                p.wrongStreak += 1;
+                if (p.wrongStreak >= 3) {
+                  p.inStudyPenaltyUntil = now + 9000;
+                  p.wrongStreak = 0;
+                }
+              }
+              p.updatedAt = now;
+              simChanged = true;
+            }
+          });
+          if (simChanged) {
+            saveStateToStorage(false);
+            if (currentScreenMode !== 'student') renderLiveLeaderboardAndTrack(false);
+            if (teacherUnlocked) renderTeacherGradeTable();
+          }
+        }
+        checkSplitScreenGuard();
+        updateHeaderTimerAndBadges();
+      }, 1000);
+    }
+
+    function updateHeaderTimerAndBadges() {
+      const rem = appState.remainingSeconds ?? RACE_DURATION_SEC;
+      const mins = String(Math.floor(rem / 60)).padStart(2, '0');
+      const secs = String(rem % 60).padStart(2, '0');
+      document.getElementById('globalTimerDisplay').textContent = `${mins}:${secs}`;
+      document.getElementById('badgeRoomToken').textContent = appState.roomToken || 'BELUM DISET';
+
+      const statusBadge = document.getElementById('badgeRaceStatus');
+      const teacherStatus = document.getElementById('teacherRaceStatusText');
+      if (appState.raceStatus === 'RUNNING') {
+        statusBadge.textContent = '🟢 LIVE'; statusBadge.className = 'text-emerald-400';
+        if (teacherStatus) teacherStatus.textContent = 'Sedang Berlangsung';
+      } else if (appState.raceStatus === 'PAUSED') {
+        statusBadge.textContent = '⏸️ JEDA'; statusBadge.className = 'text-amber-400';
+        if (teacherStatus) teacherStatus.textContent = 'Dijeda';
+      } else if (appState.raceStatus === 'FINISHED') {
+        statusBadge.textContent = '🏁 SELESAI'; statusBadge.className = 'text-rose-400';
+        if (teacherStatus) teacherStatus.textContent = 'Selesai';
+      } else {
+        statusBadge.textContent = '⏳ LOBI'; statusBadge.className = 'text-amber-300';
+        if (teacherStatus) teacherStatus.textContent = 'Menunggu';
+      }
+    }
+
+    function switchScreenMode(mode) {
+      currentScreenMode = mode;
+      const mainGrid = document.getElementById('mainWorkspace');
+      const studentPanel = document.getElementById('studentScreenPanel');
+      const racePanel = document.getElementById('raceScreenPanel');
+
+      const bStudent = document.getElementById('btnViewStudent');
+      const bRace = document.getElementById('btnViewRace');
+      const bSplit = document.getElementById('btnViewSplit');
+
+      const inactiveCls = 'py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold bg-slate-900 text-slate-300 border border-slate-800 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5';
+      const activeCls = 'py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-500 text-slate-950 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 shadow';
+
+      bStudent.className = inactiveCls;
+      bRace.className = inactiveCls;
+      bSplit.className = inactiveCls;
+
+      if (mode === 'student') {
+        bStudent.className = activeCls;
+        mainGrid.className = 'flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 grid grid-cols-1 gap-3 items-start';
+        studentPanel.classList.remove('hidden'); studentPanel.classList.add('flex');
+        racePanel.classList.add('hidden'); racePanel.classList.remove('flex');
+      } else if (mode === 'race') {
+        bRace.className = activeCls;
+        mainGrid.className = 'flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 grid grid-cols-1 gap-3 items-start';
+        studentPanel.classList.add('hidden'); studentPanel.classList.remove('flex');
+        racePanel.classList.remove('hidden'); racePanel.classList.add('flex');
+        resizeMarathonCanvas();
+      } else if (mode === 'split') {
+        bSplit.className = activeCls;
+        mainGrid.className = 'flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 grid grid-cols-1 lg:grid-cols-2 gap-3 items-start';
+        studentPanel.classList.remove('hidden'); studentPanel.classList.add('flex');
+        racePanel.classList.remove('hidden'); racePanel.classList.add('flex');
+        resizeMarathonCanvas();
+      }
+      renderLiveLeaderboardAndTrack(true);
+    }
+
+    function renderLiveLeaderboardAndTrack(force = false) {
+      const now = Date.now();
+      if (!force && now - lastLiveRenderTime < 1200) return;
+      lastLiveRenderTime = now;
+
+      const filterClass = document.getElementById('liveClassFilter') ? document.getElementById('liveClassFilter').value : 'ALL';
+      const players = getSortedPlayers(filterClass);
+      const targetDist = Math.max(10, Number(appState.targetMaxDistance) || 40);
+      const maxDist = Math.max(targetDist, ...players.map((p) => p.distance || 0));
+
+      document.getElementById('trackTotalRunners').textContent = players.length;
+      document.getElementById('trackTargetMeterLabel').textContent = targetDist;
+
+      const laneContainer = document.getElementById('liveRunnersLaneList');
+      if (players.length === 0) {
+        laneContainer.innerHTML = `<div class="col-span-2 p-4 rounded-xl bg-slate-950 border border-slate-800 text-center text-xs text-slate-400">Belum ada pelari.</div>`;
+        return;
+      }
+
+      const medals = ['🥇', '🥈', '🥉'];
+      laneContainer.innerHTML = players.map((p, idx) => {
+        const animal = ANIMALS_40.find((a) => a.id === p.animalId) || ANIMALS_40[0];
+        const pct = Math.min(94, Math.max(3, Math.round((p.distance / maxDist) * 92)));
+        const isNos = p.nosActiveUntil && now < p.nosActiveUntil;
+        const isStudying = p.inStudyPenaltyUntil && now < p.inStudyPenaltyUntil;
+        const score100 = calculateConvertedScore(p);
+
+        return `
+          <div class="p-2 rounded-xl bg-slate-950 border ${isNos ? 'border-cyan-400' : 'border-slate-800'}">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <div class="flex items-center gap-1 truncate">
+                <span class="font-game font-bold text-amber-300 w-5">${medals[idx] || '#' + (idx + 1)}</span>
+                <span>${animal.emoji}</span>
+                <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                <span class="px-1 rounded bg-slate-800 text-[9px] text-indigo-300">${p.kelas}</span>
+                ${isNos ? '<span>🔥</span>' : ''}${isStudying ? '<span>📚</span>' : ''}${(p.cheatWarnings || 0) > 0 ? '<span class="text-rose-400">⚠️</span>' : ''}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 font-game">
+                <span class="text-emerald-400">${p.distance}m</span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300">${score100}</span>
+              </div>
+            </div>
+            <div class="relative w-full h-3.5 bg-slate-900 rounded-full overflow-hidden flex items-center">
+              <div class="h-2 rounded-r-full ${isNos ? 'bg-cyan-400' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
+              <span class="text-xs -ml-1">${animal.emoji}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function resizeMarathonCanvas() {
+      const canvas = document.getElementById('marathonTrackCanvas');
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+      }
+    }
+
+    function startCanvasAnimationLoop() {
+      const canvas = document.getElementById('marathonTrackCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let tick = 0;
+      let lastDraw = 0;
+
+      function renderFrame(ts) {
+        animFrameId = requestAnimationFrame(renderFrame);
+        if (currentScreenMode === 'student') return;
+        if (ts - lastDraw < 50) return;
+        lastDraw = ts;
+        tick += 1;
+
+        if (canvas.width === 0 || canvas.height === 0) resizeMarathonCanvas();
+        const W = canvas.width || 600;
+        const H = canvas.height || 220;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, H * 0.25);
+
+        const trackTop = H * 0.25;
+        const trackHeight = H - trackTop;
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(0, trackTop - 4, W, 4);
+        ctx.fillStyle = '#9a3412';
+        ctx.fillRect(0, trackTop, W, trackHeight);
+
+        const numLanes = 8;
+        const laneH = trackHeight / numLanes;
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i < numLanes; i++) {
+          const y = trackTop + i * laneH;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        const startX = 36;
+        const finishX = W - 40;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(startX, trackTop, 3, trackHeight);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(finishX, trackTop, 4, trackHeight);
+
+        const filterClass = document.getElementById('liveClassFilter') ? document.getElementById('liveClassFilter').value : 'ALL';
+        const players = getSortedPlayers(filterClass);
+        const targetDist = Math.max(10, Number(appState.targetMaxDistance) || 40);
+        const maxDist = Math.max(targetDist, ...players.map((p) => p.distance || 0));
+        const now = Date.now();
+
+        players.slice(0, 40).forEach((p, idx) => {
+          const animal = ANIMALS_40.find((a) => a.id === p.animalId) || ANIMALS_40[0];
+          const progressRatio = Math.min(1, (p.distance || 0) / maxDist);
+          const x = startX + 12 + progressRatio * (finishX - startX - 28);
+          const laneIdx = idx % numLanes;
+          const baseY = trackTop + laneIdx * laneH + laneH * 0.72;
+          const bounce = appState.raceStatus === 'RUNNING' ? ((tick + idx) % 2 === 0 ? -2 : 1) : 0;
+          const y = baseY + bounce;
+
+          const isNos = p.nosActiveUntil && now < p.nosActiveUntil;
+          if (isNos) {
+            ctx.font = '12px sans-serif';
+            ctx.fillText('🔥', x - 18, y);
+          }
+          ctx.font = '18px sans-serif';
+          ctx.fillText(animal.emoji, x - 9, y);
+
+          ctx.font = 'bold 9px sans-serif';
+          ctx.fillStyle = isNos ? '#38bdf8' : '#ffffff';
+          const shortName = p.name.length > 7 ? p.name.slice(0, 7) + '..' : p.name;
+          ctx.fillText(`${shortName} ${p.distance}m`, x - 12, y - 14);
+        });
+      }
+
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(renderFrame);
+    }
+
+    function openReferenceModal() {
+      const modal = document.getElementById('referenceBookModal');
+      document.getElementById('referenceBookContent').innerHTML = Object.values(STUDY_MODULES).map((m) => `
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">${m.page}</span>
+          <h4 class="font-game text-sm font-bold text-amber-300 mt-1 mb-1">${m.title}</h4>
+          <div class="text-xs text-slate-300">${m.html}</div>
+        </div>
+      `).join('');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function closeReferenceModal() {
+      document.getElementById('referenceBookModal').classList.add('hidden');
+      document.getElementById('referenceBookModal').classList.remove('flex');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950 border-emerald-400 text-emerald-200',
+        error: 'bg-rose-950 border-rose-400 text-rose-200',
+        info: 'bg-slate-900 border-sky-400 text-sky-200'
+      };
+      el.className = `px-3 py-2 rounded-xl border text-xs font-extrabold shadow-lg ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function refreshAllViews() {
+      updateHeaderTimerAndBadges();
+      renderStudentView();
+      if (currentScreenMode !== 'student') renderLiveLeaderboardAndTrack(true);
+      if (teacherUnlocked) renderTeacherGradeTable();
+    }
+
+    window.addEventListener('resize', resizeMarathonCanvas);
+
+    function getOfflineBestRecord() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_OFFLINE_BEST);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function updateOfflineBestRecord(player) {
+      if (!appState.isOfflinePractice || !player) return;
+      const score = calculateConvertedScore(player);
+      const prev = getOfflineBestRecord();
+      if (!prev || (player.distance || 0) > (prev.distance || 0) || score > (prev.score || 0)) {
+        try {
+          localStorage.setItem(STORAGE_KEY_OFFLINE_BEST, JSON.stringify({
+            distance: Math.max(player.distance || 0, prev ? (prev.distance || 0) : 0),
+            score: Math.max(score, prev ? (prev.score || 0) : 0),
+            updatedAt: Date.now()
+          }));
+        } catch (e) {}
+        refreshOfflineBestBadge();
+      }
+    }
+
+    function refreshOfflineBestBadge() {
+      const el = document.getElementById('offlineBestBadge');
+      if (!el) return;
+      const best = getOfflineBestRecord();
+      if (best) {
+        el.textContent = `🏆 Rekor Latihan: ${best.distance}m (Nilai ${best.score})`;
+      } else {
+        el.textContent = 'Latihan 120 soal (termasuk HOTS TKA) tanpa kuota';
+      }
+    }
+
+    function startOfflinePracticeMode() {
+      initAudio();
+      const rawName = document.getElementById('inputStudentName').value.trim().replace(/\s+/g, ' ');
+      const studentName = rawName || 'Pelajar Mandiri';
+      const absen = parseInt(document.getElementById('inputStudentAbsen').value.trim(), 10) || 1;
+      const kelas = document.getElementById('inputStudentClass').value || '7A';
+
+      appState.isOfflinePractice = true;
+      appState.roomToken = 'OFFLINE';
+      appState.raceStatus = 'RUNNING';
+      appState.raceStartTime = Date.now();
+      appState.elapsedBeforePause = 0;
+      appState.remainingSeconds = RACE_DURATION_SEC;
+      appState.players = {};
+
+      const botNames = ['Raka AI', 'Nadia AI', 'Fajar AI', 'Siti AI', 'Hana AI', 'Bagas AI', 'Zara AI'];
+      botNames.forEach((bName, i) => {
+        const botId = buildStudentKeyByExactName('OFFLINE', bName);
+        const animal = ANIMALS_40[(i * 5 + 2) % ANIMALS_40.length];
+        appState.players[botId] = {
+          id: botId,
+          token: 'OFFLINE',
+          name: bName,
+          absen: 90 + i,
+          kelas,
+          animalId: animal.id,
+          distance: 0,
+          correctCount: 0,
+          answeredCount: 0,
+          correctStreak: 0,
+          wrongStreak: 0,
+          nosCount: 0,
+          cheatWarnings: 0,
+          currentQIndex: 0,
+          questionOrder: [],
+          answeredHistory: {},
+          nosActiveUntil: 0,
+          inStudyPenaltyUntil: 0,
+          isSimulated: true,
+          updatedAt: Date.now()
+        };
+      });
+
+      const pid = buildStudentKeyByExactName('OFFLINE', studentName);
+      appState.players[pid] = {
+        id: pid,
+        token: 'OFFLINE',
+        name: studentName,
+        absen,
+        kelas,
+        animalId: selectedAnimalId || 'h01',
+        distance: 0,
+        correctCount: 0,
+        answeredCount: 0,
+        correctStreak: 0,
+        wrongStreak: 0,
+        nosCount: 0,
+        cheatWarnings: 0,
+        currentQIndex: 0,
+        questionOrder: getShuffledQuestionOrder(pid),
+        answeredHistory: {},
+        nosActiveUntil: 0,
+        inStudyPenaltyUntil: 0,
+        isSimulated: false,
+        updatedAt: Date.now()
+      };
+
+      currentStudentId = pid;
+      saveStateToStorage(false);
+      refreshAllViews();
+      showToast('🏠 Mode Latihan Mandiri Offline dimulai! Selamat berlatih.', 'success');
+    }
+
+    function finishOfflinePracticeEarly() {
+      if (!appState.isOfflinePractice) return;
+      const me = getCurrentStudent();
+      updateOfflineBestRecord(me);
+      appState.raceStatus = 'FINISHED';
+      saveStateToStorage(false);
+      refreshAllViews();
+      showToast('🏁 Latihan Mandiri selesai! Cek podium & nilai akhirmu.', 'success');
+    }
+
+    function registerOfflineServiceWorker() {
+      const statusEl = document.getElementById('offlineReadyStatus');
+      const updateNetLabel = () => {
+        if (!statusEl) return;
+        if (!navigator.onLine) {
+          statusEl.textContent = '📴 Offline — Siap Latihan!';
+          statusEl.className = 'px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-extrabold shrink-0';
+        }
+      };
+      window.addEventListener('offline', updateNetLabel);
+      window.addEventListener('online', () => {
+        if (statusEl) {
+          statusEl.textContent = '✅ Siap Offline';
+          statusEl.className = 'px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] font-extrabold shrink-0';
+        }
+      });
+      updateNetLabel();
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          if (statusEl && navigator.onLine) statusEl.textContent = '✅ Siap Offline';
+        }).catch(() => {});
+      }
+    }
+
+    window.onload = function () {
+      loadStateFromStorage();
+      refreshOfflineBestBadge();
+      registerOfflineServiceWorker();
+      renderAnimalSelectionGrid();
+      setupLiveSyncChannels();
+      setupAntiCheatShield();
+      startMasterClock();
+      resizeMarathonCanvas();
+      startCanvasAnimationLoop();
+
+      if (currentStudentId && appState.players[currentStudentId]) {
+        const p = appState.players[currentStudentId];
+        document.getElementById('inputStudentName').value = p.name;
+        document.getElementById('inputStudentAbsen').value = p.absen;
+        document.getElementById('inputStudentClass').value = p.kelas;
+        document.getElementById('inputStudentToken').value = p.token;
+        selectedAnimalId = p.animalId;
+        renderAnimalSelectionGrid();
+      }
+      refreshAllViews();
+    };
+  </script>
+</body>
+</html>
